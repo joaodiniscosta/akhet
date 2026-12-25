@@ -1,9 +1,9 @@
 import { decodeErrorResult, parseAbi, toFunctionSelector } from 'viem';
 
 const KNOWN = {
-  cash: ['NotEnoughLiquidity()', 'InsufficientLiquidity()', 'TransferReverted()'],
-  debt: ['HealthFactorLowerThanLiquidationThreshold()', 'LtvValidationFailed()'],
-  paused: ['ReservePaused()', 'EnforcedPause()', 'Paused()'],
+  cash: ['NotEnoughLiquidity()', 'InsufficientLiquidity()', 'TransferReverted()', 'E_InsufficientCash()'],
+  debt: ['HealthFactorLowerThanLiquidationThreshold()', 'LtvValidationFailed()', 'E_AccountLiquidity()'],
+  paused: ['ReservePaused()', 'EnforcedPause()', 'Paused()', 'E_OperationDisabled()'],
   gate: ['CannotReceiveAssets()', 'CannotSendShares()', 'CannotReceiveShares()', 'CannotSendAssets()'],
   wait: ['OperationNotAllowed()', 'ERC4626ExceededMaxRedeem(address,uint256,uint256)', 'ERC4626ExceededMaxWithdraw(address,uint256,uint256)'],
 };

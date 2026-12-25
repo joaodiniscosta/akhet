@@ -24,7 +24,7 @@ h3 { font-size: 1.3rem; line-height: 1.2; font-weight: 750; }
 .top a:hover { text-decoration: underline; }
 
 /* A corridor: pale wall, painted lower band, and one door at the end. */
-.hero { --door: min(56vh, 480px); --caption: 3em; position: relative; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 clamp(24px, 5vw, 90px); padding: clamp(12px, 3vh, 40px) var(--gutter) 0; min-height: min(780px, calc(100svh - 76px)); }
+.hero { --door: min(56vh, 480px, 44vw); --caption: 3em; position: relative; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 clamp(24px, 5vw, 90px); padding: clamp(12px, 3vh, 40px) var(--gutter) 0; min-height: min(780px, calc(100svh - 76px)); }
 .hero::before { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--door) * 0.1429 + var(--caption) + 28px); background: var(--dado); border-top: 2px solid var(--line); }
 .hero-text { position: relative; align-self: center; padding-bottom: 150px; }
 h1 { font-size: clamp(2.7rem, 6.1vw, 6rem); }
@@ -94,6 +94,7 @@ dt { font-weight: 700; }
 .limits p { margin-top: 10px; }
 footer { margin-top: clamp(64px, 9vw, 130px); padding: 34px var(--gutter); background: var(--dado); border-top: 2px solid var(--line); }
 
+@media (max-width: 1240px) { .hero { --caption: 4.4em; } }
 @media (max-width: 900px) {
   .hero { --door: 330px; --caption: 4.4em; grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .hero-text { padding-bottom: 44px; }

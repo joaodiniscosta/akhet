@@ -1,3 +1,4 @@
+import { because } from '../src/words.js';
 import { describe, expect, it } from 'vitest';
 import { checkChain } from '../src/engine/index.js';
 import { createRpc, readReply } from '../src/engine/rpc.js';
@@ -147,6 +148,16 @@ describe('reading replies and names', () => {
     expect(readRefusal('0x6679996d').kind).toBe('debt');
     expect(readRefusal('0x').kind).toBe('silent');
     expect(readRefusal('0x12345678')).toEqual({ kind: 'other', said: 'error 0x12345678' });
+  });
+  it('explains refusals from Euler vaults', () => {
+    expect(readRefusal('0xf077d877').kind).toBe('cash');
+    expect(readRefusal('0x34373fbc').kind).toBe('debt');
+    expect(readRefusal('0x750f8817').kind).toBe('paused');
+  });
+  it('quotes the contract, but never a link it wrote', () => {
+    const say = (said) => because({ kind: 'vault' }, { verdict: 'shut', refusal: { kind: 'other', said } });
+    expect(say('not yet')).toContain('“not yet”');
+    expect(say('claim at evil.xyz')).toBe('The contract refuses the withdrawal.');
   });
   it('gives up only after every node has failed', async () => {
     const rpc = createRpc(NODES, { fetch: () => Promise.reject(new Error('no')), pause: 0 });

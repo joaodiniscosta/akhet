@@ -10,6 +10,9 @@ export function headline(r) {
   }[r.verdict];
 }
 
+// The contract writes this text, so anything that looks like a link is left out.
+const quote = (said) => (said && !/https?:|www\.|\.[a-z]{2,}/i.test(said) ? ` Its answer was “${said}”.` : '');
+
 export function because(p, r) {
   if (r.verdict === 'waiting') return 'Simulating a full withdrawal.';
   if (r.verdict === 'unknown') {
@@ -31,7 +34,7 @@ export function because(p, r) {
     gate: 'The vault’s rules don’t let this address withdraw.',
     wait: 'The contract refuses an instant withdrawal. It may have a waiting period or a queue.',
     silent: 'The contract refuses the withdrawal and gives no reason.',
-    other: 'The contract refuses the withdrawal.',
+    other: `The contract refuses the withdrawal.${quote(r.refusal?.said)}`,
   }[r.refusal?.kind ?? 'silent'];
 }
 
