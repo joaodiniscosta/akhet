@@ -135,14 +135,19 @@ export default function App() {
   }, [drill]);
 
   const { owner, chains, positions, error } = state;
-  const sorted = busy ? positions : [...positions].sort((a, b) => ORDER[a.r.verdict] - ORDER[b.r.verdict]);
+  // With a handful of deposits, show them all. With more, the exits that work go in a fold.
+  const many = positions.length > 8;
+  const quiet = ({ r }) => r.verdict === 'open' || r.verdict === 'waiting';
+  const sorted = busy && !many ? positions : [...positions].sort((a, b) => ORDER[a.r.verdict] - ORDER[b.r.verdict]);
+  const shown = many ? sorted.filter((x) => !quiet(x)) : sorted;
+  const folded = many ? sorted.filter(quiet) : [];
   const failed = Object.entries(chains).filter(([, c]) => c.status === 'failed').map(([id]) => CHAINS[id].name);
   const cut = Object.entries(chains).filter(([, c]) => c.complete === false).map(([id]) => CHAINS[id].name);
   const stuck = positions.filter(({ r }) => r.verdict === 'shut' || r.verdict === 'partial').length;
   const waiting = positions.filter(({ r }) => r.verdict === 'waiting').length;
 
   let summary = '';
-  if (owner && busy) summary = positions.length ? `Testing ${positions.length} ${positions.length === 1 ? 'exit' : 'exits'}, ${waiting} to go.` : 'Looking for deposits on Ethereum and Base.';
+  if (owner && busy) summary = positions.length ? `Testing ${positions.length} ${positions.length === 1 ? 'exit' : 'exits'}, ${waiting} to go` : 'Looking for deposits on Ethereum and Base.';
   else if (owner && positions.length) summary = stuck ? `${stuck} of ${positions.length} ${positions.length === 1 ? 'deposit' : 'deposits'} couldn’t leave in full.` : positions.some(({ r }) => r.verdict === 'unknown') ? 'Some exits gave no clear answer.' : positions.length === 1 ? 'Your deposit could leave in full.' : `All ${positions.length} deposits could leave in full.`;
   else if (owner && failed.length < 2) summary = 'No deposits found in Aave-style markets or standard vaults.';
 
@@ -177,7 +182,13 @@ export default function App() {
             <p className="who">{owner}</p>
             {failed.length > 0 && <p className="caution">{failed.join(' and ')} couldn’t be checked, because the public services didn’t answer. Run the drill again in a minute.</p>}
             {cut.length > 0 && <p className="caution">This address holds a lot of tokens on {cut.join(' and ')}, so only the first 250 were checked.</p>}
-            <ul className="positions">{sorted.map(({ p, r }) => <Position key={`${p.chain}${p.token}`} p={p} r={r} owner={owner} />)}</ul>
+            <ul className="positions">{shown.map(({ p, r }) => <Position key={`${p.chain}${p.token}`} p={p} r={r} owner={owner} />)}</ul>
+            {folded.length > 0 && (
+              <details className="folded">
+                <summary>{busy ? `${folded.length} open or still being tested` : `Show the ${folded.length} that could leave in full`}</summary>
+                <ul className="positions">{folded.map(({ p, r }) => <Position key={`${p.chain}${p.token}`} p={p} r={r} owner={owner} />)}</ul>
+              </details>
+            )}
             {!busy && positions.length > 0 && <p className="after">This was true at the block shown. In a rush for the exit, it can change within minutes. <button type="button" className="link" onClick={() => drill(owner)}>Run it again</button></p>}
           </section>
         )}
@@ -200,7 +211,7 @@ export default function App() {
             <li><h3>Ask someone else</h3><p>A second, independent node repeats the answer at the same block. If the two disagree, you see no answer instead of a guess.</p></li>
           </ol>
           <div className="columns limits">
-            <div><h3>What it doesn’t check</h3><p>Lido, Compound, Uniswap positions, deposits locked in staking contracts, and other networks. It doesn’t judge whether a vault is a good place for your money.</p></div>
+            <div><h3>What it doesn’t check</h3><p>Aave V4, Lido, Compound, Uniswap positions, deposits locked in staking contracts, and other networks. It doesn’t judge whether a vault is a good place for your money.</p></div>
             <div><h3>Who sees the address</h3><p>Firedrill has no server and keeps nothing. Your browser asks Blockscout and public nodes run by PublicNode, dRPC, 1RPC and Base, so they can see the address you check.</p></div>
             <div><h3>What it trusts</h3><p>It believes the amount each contract says it would pay. A malicious contract could lie, so an open door isn’t a guarantee.</p></div>
           </div>

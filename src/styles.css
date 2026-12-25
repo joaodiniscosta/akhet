@@ -78,6 +78,9 @@ details dl > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); 
 dt { font-weight: 700; }
 .copy { background: var(--wall); border: 1px solid var(--line); padding: 5px 10px 2px; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
 .copy:hover { background: var(--dado); }
+.folded { border-top: 2px solid var(--dado); padding: 18px 0; }
+.folded > summary { font-size: 1.15rem; }
+.folded .positions { margin-top: 14px; }
 .after { padding-top: 26px; border-top: 2px solid var(--dado); max-width: 60rem; }
 
 .why, .how { padding: clamp(64px, 9vw, 130px) var(--gutter) 0; }

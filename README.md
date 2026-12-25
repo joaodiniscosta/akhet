@@ -29,7 +29,7 @@ A node failure is never reported as a closed exit. The tests cover that, along w
 
 ## What it doesn't do
 
-- It doesn't check Lido, Compound, Uniswap positions, staked receipts or other networks.
+- It doesn't check Aave V4, Lido, Compound, Uniswap positions, staked receipts or other networks.
 - It believes the amount a contract says it would pay. A malicious contract could lie.
 - An answer is true at one block. In a rush for the exit it can change within minutes.
 
