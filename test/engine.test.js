@@ -123,6 +123,19 @@ describe('when things go wrong', () => {
     const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(0n, { redeem: burnGas }) });
     expect(r).toMatchObject({ verdict: 'unknown', why: 'node' });
   });
+  it('still checks known markets, straight from the chain, when the token list is down', async () => {
+    const FAR = at(0xabcdef123456n);
+    const market = { getReservesList: () => [CASH], getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, 3n, BigInt(FAR), 0n], withdraw: () => 500n * 10n ** 6n };
+    const old = { ...market, getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, BigInt(FAR), 0n, 0n] };
+    for (const pool of [market, old]) {
+      const { found, info } = await check({
+        [CASH]: token({ balances: { [FAR]: 900n * 10n ** 6n } }), [POOL]: pool,
+        [FAR]: { ...token({ balances: { [OWNER]: 500n * 10n ** 6n } }), POOL: () => POOL, UNDERLYING_ASSET_ADDRESS: () => CASH },
+      }, { fetch: (f) => (url, init) => (url.includes('/api/v2/') ? Promise.reject(new Error('down')) : f(url, init)) });
+      expect(info.list).toBe('missing');
+      expect(found.map((r) => r.verdict)).toEqual(['open']);
+    }
+  });
   it('skips leftovers too small to matter', async () => {
     const { found, info } = await check({ [CASH]: cash, [VAULT]: vault(1n, { held: 10n ** 12n }) });
     expect(found).toHaveLength(0);

@@ -17,19 +17,39 @@ export async function tokensOf(chain, address, { fetch: fetcher = (...a) => fetc
   const found = new Set();
   let next = '';
   for (let page = 0; page < pages; page++) {
-    const response = await fetcher(`${chain.index}/api/v2/addresses/${address}/tokens?type=ERC-20${next}`, { signal: AbortSignal.timeout(20000) });
-    if (response.status === 404) break; // an address this chain has never seen
-    if (!response.ok) throw new Error(`Index answered ${response.status}`);
-    const json = await response.json();
+    let json;
+    try {
+      const response = await fetcher(`${chain.index}/api/v2/addresses/${address}/tokens?type=ERC-20${next}`, { signal: AbortSignal.timeout(15000) });
+      if (response.status === 404) break; // an address this chain has never seen
+      if (!response.ok) throw new Error(`Index answered ${response.status}`);
+      json = await response.json();
+    } catch {
+      return { tokens: [...found], list: found.size ? 'cut' : 'missing' }; // wallets full of spam can be too much for the index
+    }
     for (const { token } of json.items ?? []) {
       const at = token?.address_hash ?? token?.address;
       if (ADDRESS.test(at ?? '') && token.reputation !== 'scam') found.add(at.toLowerCase());
     }
-    if (!json.next_page_params) return { tokens: [...found], complete: true };
+    if (!json.next_page_params) return { tokens: [...found], list: 'whole' };
     next = `&${new URLSearchParams(json.next_page_params)}`;
-    if (page === pages - 1) return { tokens: [...found], complete: false };
+    if (page === pages - 1) return { tokens: [...found], list: 'cut' };
   }
-  return { tokens: [...found], complete: true };
+  return { tokens: [...found], list: 'whole' };
+}
+
+/** The receipt tokens of every market Firedrill knows, read from the chain, so these never depend on the index. */
+export async function receiptsOf(rpc, chain, block) {
+  const pools = Object.keys(chain.pools);
+  const lists = await inGroups(rpc, pools.map((to) => ({ to, data: encode('getReservesList') })), block);
+  const reads = pools.flatMap((to, i) => (decode('getReservesList', lists[i]) ?? []).map((asset) => ({ to, data: encode('getReserveData', [asset]) })));
+  const answers = await inGroups(rpc, reads, block);
+  return answers.flatMap((answer) => {
+    const words = decode('getReserveData', answer);
+    if (!words) return [];
+    // Version 3 keeps a small reserve number in word 7 and the receipt in word 8. Version 2 has the receipt in word 7.
+    const receipt = words[7] < 65536n ? words[8] : words[7];
+    return receipt > 0n && receipt < 2n ** 160n ? [`0x${receipt.toString(16).padStart(40, '0')}`] : [];
+  });
 }
 
 /** Many reads in one call. A hostile token can burn all the gas, so a failed group is split until it is alone. */

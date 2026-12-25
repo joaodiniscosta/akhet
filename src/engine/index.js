@@ -1,6 +1,6 @@
 import { CHAINS } from './chains.js';
 import { createRpc } from './rpc.js';
-import { isDust, positionsOf, tokensOf } from './discover.js';
+import { isDust, positionsOf, receiptsOf, tokensOf } from './discover.js';
 import { drill } from './drill.js';
 
 export { CHAINS };
@@ -9,10 +9,11 @@ export { CHAINS };
 export async function checkChain(chain, owner, { onPositions, onResult, options } = {}) {
   const rpc = createRpc(chain.nodes, options);
   const block = await rpc.block();
-  const { tokens, complete } = await tokensOf(chain, owner, options);
+  const [{ tokens: listed, list }, receipts] = await Promise.all([tokensOf(chain, owner, options), receiptsOf(rpc, chain, block)]);
+  const tokens = [...new Set([...listed, ...receipts])];
   const all = await positionsOf(rpc, chain, owner, tokens, block);
   const positions = all.filter((p) => !isDust(p));
-  onPositions?.(positions, { complete, dust: all.length - positions.length, tokens: tokens.length, block });
+  onPositions?.(positions, { list, dust: all.length - positions.length, tokens: tokens.length, block });
   let next = 0;
   const worker = async () => {
     while (next < positions.length) {

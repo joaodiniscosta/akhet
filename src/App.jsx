@@ -22,7 +22,10 @@ async function resolve(text) {
   if (!/^[^\s/]+\.[a-z]+$/i.test(input)) throw new Error('That isn’t an address. Paste one that starts with 0x, or an ENS name such as name.eth.');
   const { normalize } = await import('viem/ens');
   const client = createPublicClient({ chain: ENS, transport: fallback(CHAINS[1].nodes.map((n) => http(n.url))) });
-  const found = await client.getEnsAddress({ name: normalize(input) }).catch(() => null);
+  const found = await client.getEnsAddress({ name: normalize(input) }).catch((e) => {
+    if (e.walk?.((x) => x.name === 'ContractFunctionRevertedError')) return null;
+    throw new Error('The name couldn’t be looked up right now. Try again, or paste the address.');
+  });
   if (!found) throw new Error(`${input} doesn’t point to an address.`);
   return found;
 }
@@ -142,14 +145,16 @@ export default function App() {
   const shown = many ? sorted.filter((x) => !quiet(x)) : sorted;
   const folded = many ? sorted.filter(quiet) : [];
   const failed = Object.entries(chains).filter(([, c]) => c.status === 'failed').map(([id]) => CHAINS[id].name);
-  const cut = Object.entries(chains).filter(([, c]) => c.complete === false).map(([id]) => CHAINS[id].name);
+  const cut = Object.entries(chains).filter(([, c]) => c.list === 'cut').map(([id]) => CHAINS[id].name);
+  const missing = Object.entries(chains).filter(([, c]) => c.list === 'missing').map(([id]) => CHAINS[id].name);
+  const whole = !failed.length && !cut.length && !missing.length;
   const stuck = positions.filter(({ r }) => r.verdict === 'shut' || r.verdict === 'partial').length;
   const waiting = positions.filter(({ r }) => r.verdict === 'waiting').length;
 
   let summary = '';
   if (owner && busy) summary = positions.length ? `Testing ${positions.length} ${positions.length === 1 ? 'exit' : 'exits'}, ${waiting} to go` : 'Looking for deposits on Ethereum and Base.';
-  else if (owner && positions.length) summary = stuck ? `${stuck} of ${positions.length} ${positions.length === 1 ? 'deposit' : 'deposits'} couldn’t leave in full.` : positions.some(({ r }) => r.verdict === 'unknown') ? 'Some exits gave no clear answer.' : positions.length === 1 ? 'Your deposit could leave in full.' : `All ${positions.length} deposits could leave in full.`;
-  else if (owner && failed.length < 2) summary = 'No deposits found in Aave-style markets or standard vaults.';
+  else if (owner && positions.length) summary = stuck ? `${stuck} of ${positions.length} ${positions.length === 1 ? 'deposit' : 'deposits'} couldn’t leave in full.` : positions.some(({ r }) => r.verdict === 'unknown') ? 'Some exits gave no clear answer.' : !whole ? `${positions.length === 1 ? 'The one deposit' : `All ${positions.length} deposits`} found so far could leave in full.` : positions.length === 1 ? 'Your deposit could leave in full.' : `All ${positions.length} deposits could leave in full.`;
+  else if (owner && failed.length < 2) summary = whole ? 'No deposits found in Aave-style markets or standard vaults.' : 'No deposits found, but the check is incomplete.';
 
   return (
     <>
@@ -181,7 +186,8 @@ export default function App() {
             <h2 id="results-title" aria-live="polite">{summary || 'The drill couldn’t run.'}</h2>
             <p className="who">{owner}</p>
             {failed.length > 0 && <p className="caution">{failed.join(' and ')} couldn’t be checked, because the public services didn’t answer. Run the drill again in a minute.</p>}
-            {cut.length > 0 && <p className="caution">This address holds a lot of tokens on {cut.join(' and ')}, so only the first 250 were checked.</p>}
+            {cut.length > 0 && <p className="caution">This address holds a lot of tokens on {cut.join(' and ')}, so some vaults may be missing below. The Aave and Spark markets were still checked.</p>}
+            {missing.length > 0 && <p className="caution">The public list of tokens for {missing.join(' and ')} didn’t answer. The Aave and Spark markets were checked straight from the chain, but deposits in vaults may be missing below.</p>}
             <ul className="positions">{shown.map(({ p, r }) => <Position key={`${p.chain}${p.token}`} p={p} r={r} owner={owner} />)}</ul>
             {folded.length > 0 && (
               <details className="folded">
@@ -206,7 +212,7 @@ export default function App() {
         <section className="how" id="how" aria-labelledby="how-title">
           <h2 id="how-title">How a drill runs</h2>
           <ol>
-            <li><h3>Find the deposits</h3><p>It lists the tokens the address holds, then asks each contract whether it’s a share in a standard ERC-4626 vault or a receipt from an Aave-style market.</p></li>
+            <li><h3>Find the deposits</h3><p>It lists the tokens the address holds and every receipt from the main Aave and Spark markets, then asks each contract whether it’s a share in a standard ERC-4626 vault or a receipt from an Aave-style market.</p></li>
             <li><h3>Try to leave</h3><p>It simulates the real withdrawal, with that address as the sender. If the contract refuses, it searches for the largest amount that would get through.</p></li>
             <li><h3>Ask someone else</h3><p>A second, independent node repeats the answer at the same block. If the two disagree, you see no answer instead of a guess.</p></li>
           </ol>
