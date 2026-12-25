@@ -21,7 +21,7 @@ The last row is why it simulates instead of reading a number. The sample covers 
 
 ## How it works
 
-1. **Find.** Blockscout lists the tokens an address holds. Each contract is asked whether it's an ERC-4626 share or a receipt from an Aave-style market. Balances are read again on-chain.
+1. **Find.** Blockscout lists the tokens an address holds, and the receipts of the main Aave and Spark markets are read from the chain, so those never depend on the list. Each contract is asked whether it's an ERC-4626 share or a receipt from an Aave-style market. Balances are read again on-chain.
 2. **Try.** `eth_call` runs the real `redeem` or `withdraw` with the depositor as sender. If it reverts, a search finds the largest amount that goes through, rounded down.
 3. **Confirm.** A second node repeats the answer at the same block. If they disagree, no answer is shown.
 
