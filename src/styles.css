@@ -1,0 +1,108 @@
+:root {
+  --wall: #eef2ed; --dado: #cddbd2; --sign: #00704a; --ink: #052e1f; --soft: #3f5f51;
+  --day: #fbffe6; --shut: #b3261e; --line: #9db3a7;
+  --gutter: clamp(20px, 5vw, 76px);
+  color-scheme: light;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--wall); color: var(--ink); font: 400 1.0625rem/1.55 "Overpass Variable", "Segoe UI", sans-serif; overflow-x: clip; }
+h1, h2, h3, p, ol, ul, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: inherit; text-underline-offset: 0.2em; }
+code, .who, .proof { font-family: "Overpass Mono Variable", ui-monospace, monospace; }
+code { font-size: 0.92em; overflow-wrap: anywhere; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--sign); outline-offset: 3px; }
+h1, h2 { font-weight: 800; letter-spacing: -0.025em; line-height: 1; text-wrap: balance; }
+h2 { font-size: clamp(2rem, 4.6vw, 3.9rem); }
+h3 { font-size: 1.3rem; line-height: 1.2; font-weight: 750; }
+
+.top { display: flex; justify-content: space-between; align-items: center; padding: 18px var(--gutter); position: relative; z-index: 2; }
+.top a { font-weight: 700; text-decoration: none; padding: 8px 0; }
+.top a:first-child { font-size: 1.4rem; font-weight: 850; letter-spacing: -0.02em; }
+.top a:hover { text-decoration: underline; }
+
+/* A corridor: pale wall, painted lower band, and one door at the end. */
+.hero { --door: min(56vh, 480px); --caption: 3em; position: relative; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 0 clamp(24px, 5vw, 90px); padding: clamp(12px, 3vh, 40px) var(--gutter) 0; min-height: min(780px, calc(100svh - 76px)); }
+.hero::before { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--door) * 0.1429 + var(--caption) + 28px); background: var(--dado); border-top: 2px solid var(--line); }
+.hero-text { position: relative; align-self: center; padding-bottom: 150px; }
+h1 { font-size: clamp(2.7rem, 6.1vw, 6rem); }
+.lead { font-size: clamp(1.15rem, 1.5vw, 1.4rem); max-width: 31em; margin-top: 24px; }
+form { margin-top: 32px; max-width: 44rem; }
+label { font-weight: 700; display: block; margin-bottom: 8px; }
+.field { display: flex; background: #fff; border: 2px solid var(--ink); }
+.field:focus-within { outline: 3px solid var(--sign); outline-offset: 3px; }
+.field input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0 18px; height: 62px; font-family: "Overpass Mono Variable", monospace; font-size: 1.05rem; outline: 0; }
+.field input::placeholder { color: #587565; opacity: 1; }
+.field button { border: 0; background: var(--sign); color: #fff; font-weight: 750; padding: 3px 28px 0; cursor: pointer; white-space: nowrap; }
+.field button:hover { background: #005a3b; }
+.field button:disabled { background: var(--soft); cursor: progress; }
+#promise { margin-top: 14px; color: var(--soft); }
+.link { background: none; border: 0; padding: 6px 0; font-weight: 700; color: var(--sign); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.link:disabled { color: var(--soft); cursor: progress; }
+.error { color: var(--shut); font-weight: 650; margin-top: 12px; }
+
+.hero-door { position: relative; align-self: end; display: grid; justify-items: center; padding-bottom: 24px; }
+.sign { background: var(--sign); color: #fff; font-weight: 850; font-size: clamp(1.5rem, 2.2vw, 2rem); line-height: 1; padding: 13px 26px 8px; margin: 0 0 16px -38px; }
+.hero-door .door { height: var(--door); width: auto; max-width: 100%; }
+.hero-door figcaption { max-width: 25em; font-weight: 600; line-height: 1.4; margin-top: 4px; height: var(--caption); }
+
+.door { display: block; overflow: visible; }
+.door .frame { fill: #6c8a7b; }
+.door .light { fill: var(--day); }
+.door .leaf { fill: #1f7f5c; stroke: #0d5239; stroke-width: 1.5; stroke-linejoin: round; }
+.door .bar { fill: #cfe0d6; }
+.door .spill { fill: var(--day); }
+.door.is-shut .leaf { fill: var(--shut); stroke: #7a1611; }
+.door.is-waiting .leaf, .door.is-unknown .leaf { fill: #7f9488; stroke: #5f756a; }
+.door .ask { font: 850 92px "Overpass Variable", sans-serif; fill: #fff; text-anchor: middle; }
+
+.results { padding: clamp(56px, 8vw, 110px) var(--gutter) clamp(32px, 4vw, 60px); background: #fff; scroll-margin-top: 0; }
+.who { color: var(--soft); margin-top: 16px; overflow-wrap: anywhere; }
+.caution { margin-top: 16px; padding: 12px 16px 10px; background: #fff3cf; max-width: 46rem; }
+.positions { margin-top: 36px; }
+.position { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); padding: 30px 0; border-top: 2px solid var(--dado); align-items: start; }
+.position .door { width: 100%; }
+.position h3 { font-size: clamp(1.7rem, 3vw, 2.5rem); font-weight: 800; letter-spacing: -0.02em; }
+.position.is-shut h3 { color: var(--shut); }
+.position-text { max-width: 48rem; display: grid; gap: 10px; }
+.where { font-weight: 700; font-size: 1.15rem; overflow-wrap: anywhere; }
+.proof { font-size: 0.875rem; color: var(--soft); }
+summary { cursor: pointer; font-weight: 700; color: var(--sign); padding: 8px 0; width: fit-content; }
+details ol { counter-reset: step; display: grid; gap: 16px; padding: 8px 0 12px; }
+details ol > li { counter-increment: step; position: relative; padding-left: 34px; }
+details ol > li::before { content: counter(step); position: absolute; left: 0; font-weight: 800; color: var(--sign); }
+details dl { display: grid; gap: 8px; margin-top: 10px; }
+details dl > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 12px; }
+dt { font-weight: 700; }
+.copy { background: var(--wall); border: 1px solid var(--line); padding: 5px 10px 2px; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.copy:hover { background: var(--dado); }
+.after { padding-top: 26px; border-top: 2px solid var(--dado); max-width: 60rem; }
+
+.why, .how { padding: clamp(64px, 9vw, 130px) var(--gutter) 0; }
+.columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 64px); margin-top: 36px; }
+.columns > p { font-size: 1.125rem; }
+.method { color: var(--soft); margin-top: 28px; max-width: 52rem; }
+.how > ol { counter-reset: how; display: grid; gap: 0; margin-top: 36px; }
+.how > ol > li { counter-increment: how; display: grid; grid-template-columns: 56px minmax(0, 15rem) minmax(0, 40rem); gap: 8px 28px; padding: 24px 0; border-top: 2px solid var(--line); }
+.how > ol > li::before { content: counter(how); font-size: 1.3rem; font-weight: 850; line-height: 1.2; color: var(--sign); }
+.limits { border-top: 2px solid var(--line); padding-top: 32px; margin-top: 0; }
+.limits p { margin-top: 10px; }
+footer { margin-top: clamp(64px, 9vw, 130px); padding: 34px var(--gutter); background: var(--dado); border-top: 2px solid var(--line); }
+
+@media (max-width: 900px) {
+  .hero { --door: 330px; --caption: 4.4em; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .hero-text { padding-bottom: 44px; }
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .how > ol > li { grid-template-columns: 34px minmax(0, 1fr); }
+  .how > ol > li p { grid-column: 2; }
+}
+@media (max-width: 560px) {
+  .field { flex-direction: column; }
+  .field input { height: 56px; flex: none; }
+  .field button { height: 54px; }
+  .position { grid-template-columns: 74px minmax(0, 1fr); gap: 18px; }
+  details { margin-left: -92px; }
+  details dl > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

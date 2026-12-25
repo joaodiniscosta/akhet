@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import { checkChain } from '../src/engine/index.js';
+import { createRpc, readReply } from '../src/engine/rpc.js';
+import { tidy } from '../src/engine/discover.js';
+import { readRefusal } from '../src/engine/reasons.js';
+import { OWNER, at, burnGas, chain, revert, token } from './fake.js';
+
+const CASH = at(0xa); const VAULT = at(0xb); const POOL = at(0xc); const RECEIPT = at(0xd); const BAD = at(0xe);
+const NODES = [{ url: 'https://one', batch: 20 }, { url: 'https://two', batch: 1 }];
+const chainOf = (nodes = NODES) => ({ id: 1, nodes, index: 'https://index', pools: { [POOL]: 'Aave V3' } });
+
+async function check(contracts, { index, fetch, nodes } = {}) {
+  const fake = chain(contracts, { index: index ?? Object.keys(contracts) });
+  const found = []; let info;
+  await checkChain(chainOf(nodes), OWNER, {
+    options: { fetch: fetch ? fetch(fake.fetch) : fake.fetch, pause: 0 },
+    onPositions: (list, i) => { info = { list, ...i }; },
+    onResult: (p, r) => found.push({ ...p, ...r }),
+  });
+  return { found, info, calls: fake.calls };
+}
+
+const vault = (liquid, { held = 1000n * 10n ** 18n, price = 10n ** 12n, refuse = 'insufficient liquidity', ...more } = {}) => ({
+  ...token({ symbol: 'vUSDC', decimals: 18, balances: { [OWNER]: held } }),
+  name: () => 'Prime vault', asset: () => CASH, convertToAssets: (s) => s / price, maxRedeem: () => 0n,
+  redeem: (shares, receiver, owner, from) => {
+    if (from.toLowerCase() !== owner.toLowerCase()) revert('not owner');
+    if (shares / price > liquid) revert(refuse);
+    return shares / price;
+  },
+  ...more,
+});
+const cash = token();
+
+describe('vaults', () => {
+  it('says everything gets out when the exit works, even if maxRedeem says zero', async () => {
+    const { found } = await check({ [CASH]: cash, [VAULT]: vault(10n ** 12n) });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ verdict: 'open', share: 1, receive: 1000_000000n, confirmed: true, title: 'Prime vault' });
+  });
+  it('finds how much gets out when the vault is short of cash', async () => {
+    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(372_500000n) });
+    expect(r.verdict).toBe('partial');
+    expect(r.share).toBeGreaterThan(0.3724);
+    expect(r.share).toBeLessThanOrEqual(0.3725); // never promises more than works
+    expect(r.refusal).toEqual({ kind: 'cash', said: 'insufficient liquidity' });
+  });
+  it('finds very small exits instead of rounding them to nothing', async () => {
+    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(500000n) });
+    expect(r.verdict).toBe('partial');
+    expect(r.share).toBeCloseTo(0.0005, 4);
+  });
+  it('says nothing gets out when the vault is empty', async () => {
+    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(-1n, { refuse: 'NotEnoughLiquidity()' }) });
+    expect(r).toMatchObject({ verdict: 'shut', share: 0, out: 0n, confirmed: true, refusal: { kind: 'cash' } });
+  });
+  it('does not call an exit open when the contract pays nothing', async () => {
+    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(0n, { redeem: () => 0n }) });
+    expect(r).toMatchObject({ verdict: 'unknown', why: 'answer' });
+  });
+  it('simulates with the depositor as sender and never sends a transaction', async () => {
+    const { calls } = await check({ [CASH]: cash, [VAULT]: vault(1n) });
+    expect(new Set(calls.map((c) => c.method))).toEqual(new Set(['eth_blockNumber', 'eth_call']));
+    expect(new Set(calls.filter((c) => c.method === 'eth_call').map((c) => c.params[1]))).toEqual(new Set(['0x3e8']));
+  });
+});
+
+describe('Aave-style markets', () => {
+  const market = (free, limit = 10n ** 30n) => ({
+    [CASH]: token({ balances: { [RECEIPT]: free } }),
+    [RECEIPT]: { ...token({ symbol: 'aUSDC', balances: { [OWNER]: 1000_000000n } }), POOL: () => POOL, UNDERLYING_ASSET_ADDRESS: () => CASH },
+    [POOL]: { withdraw: (asset, amount) => {
+      const wanted = amount > 10n ** 60n ? 1000_000000n : amount;
+      if (wanted > limit) revert('HealthFactorLowerThanLiquidationThreshold()');
+      if (wanted > free) revert();
+      return wanted;
+    } },
+  });
+  it('blames the market when it lacks the cash', async () => {
+    const { found: [r] } = await check(market(250_000000n));
+    expect(r).toMatchObject({ title: 'Aave V3', verdict: 'partial', refusal: { kind: 'cash' } });
+    expect(r.share).toBeCloseTo(0.25, 3);
+  });
+  it('blames the loan when a debt holds the deposit back', async () => {
+    const { found: [r] } = await check(market(10n ** 12n, 600_000000n));
+    expect(r).toMatchObject({ verdict: 'partial', refusal: { kind: 'debt' } });
+    expect(r.share).toBeCloseTo(0.6, 3);
+  });
+  it('marks a market it does not recognise', async () => {
+    const c = market(10n ** 12n); const other = at(0xf);
+    c[other] = c[POOL]; c[RECEIPT].POOL = () => other;
+    const { found: [r] } = await check(c);
+    expect(r).toMatchObject({ known: false, title: 'Unrecognised market' });
+  });
+});
+
+describe('when things go wrong', () => {
+  const good = { [CASH]: cash, [VAULT]: vault(10n ** 12n) };
+  const down = (url) => (real) => (u, i) => (u.startsWith(url) ? Promise.resolve(new Response('busy', { status: 503 })) : real(u, i));
+  it('moves to another node, and says the answer has no second opinion', async () => {
+    const { found: [r] } = await check(good, { fetch: down('https://one') });
+    expect(r).toMatchObject({ verdict: 'open', confirmed: null });
+  });
+  it('never reports a closed exit because the nodes failed', async () => {
+    const fake = chain(good, { index: [VAULT] });
+    let n = 0;
+    const flaky = (u, i) => (!u.includes('/api/') && ++n > 6 ? Promise.reject(new Error('offline')) : fake.fetch(u, i));
+    const seen = [];
+    await checkChain(chainOf(), OWNER, { options: { fetch: flaky, pause: 0 }, onResult: (p, r) => seen.push(r.verdict) }).catch(() => seen.push('failed'));
+    expect(seen).not.toContain('shut');
+  });
+  it('refuses to pick a side when two nodes disagree', async () => {
+    const lying = chain({ [CASH]: cash, [VAULT]: vault(-1n) }, {});
+    const { found: [r] } = await check(good, { fetch: (real) => (u, i) => (u === 'https://two' ? lying.fetch(u, i) : real(u, i)) });
+    expect(r).toMatchObject({ verdict: 'unknown', why: 'disagree' });
+  });
+  it('survives a hostile token that burns all the gas', async () => {
+    const { found } = await check({ [BAD]: { balanceOf: burnGas }, ...good });
+    expect(found.map((r) => r.verdict)).toEqual(['open']);
+  });
+  it('treats out of gas as unknown, not as a closed exit', async () => {
+    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(0n, { redeem: burnGas }) });
+    expect(r).toMatchObject({ verdict: 'unknown', why: 'node' });
+  });
+  it('skips leftovers too small to matter', async () => {
+    const { found, info } = await check({ [CASH]: cash, [VAULT]: vault(1n, { held: 10n ** 12n }) });
+    expect(found).toHaveLength(0);
+    expect(info.dust).toBe(1);
+  });
+});
+
+describe('reading replies and names', () => {
+  it('tells refusals from node errors', () => {
+    expect(readReply({ result: '0x01' })).toEqual({ status: 'ok', data: '0x01' });
+    expect(readReply({ error: { code: 3, message: 'execution reverted', data: '0xace2a47e' } }).status).toBe('revert');
+    expect(readReply({ error: { code: -32005, message: 'rate limited' } })).toBeNull();
+    expect(readReply({ error: { code: -32000, message: 'header not found' } })).toBeNull();
+    expect(readReply({ error: { code: -32000, message: 'out of gas' } }).status).toBe('unknown');
+    expect(readReply(undefined)).toBeNull();
+  });
+  it('drops advertising and control characters from token names', () => {
+    expect(tidy('Visit scam.com to claim')).toBe('');
+    expect(tidy('Steakhouse\u202e  USDC')).toBe('Steakhouse USDC');
+    expect(tidy('x'.repeat(80))).toHaveLength(48);
+  });
+  it('reads old and new refusal formats', () => {
+    expect(readRefusal('0x6679996d').kind).toBe('debt');
+    expect(readRefusal('0x').kind).toBe('silent');
+    expect(readRefusal('0x12345678')).toEqual({ kind: 'other', said: 'error 0x12345678' });
+  });
+  it('gives up only after every node has failed', async () => {
+    const rpc = createRpc(NODES, { fetch: () => Promise.reject(new Error('no')), pause: 0 });
+    await expect(rpc.block()).rejects.toThrow('No node answered');
+  });
+});
