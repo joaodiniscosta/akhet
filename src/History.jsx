@@ -33,7 +33,7 @@ export default function History({ record, failed }) {
   return (
     <section className="panel" aria-labelledby="history-title">
       <h1 id="history-title">{works.length} of {live.length} exits could pay out $100,000 now</h1>
-      <p className="lead">Akhet tries to leave every Morpho vault it lists and every asset in Aave’s main markets with over $1 million, on Ethereum and Base. It uses a pretend depositor, so nobody’s wallet is on record.</p>
+      <p className="lead">Akhet tries to leave every vault on Morpho’s list and every asset in Aave’s main markets, on Ethereum and Base, if it holds over $1 million. It uses a pretend depositor, so nobody’s wallet is on record.</p>
       <div className="figures">
         <dl>
           <div><dt>Latest</dt><dd>{when(times.at(-1))}</dd></div>
@@ -80,7 +80,7 @@ export default function History({ record, failed }) {
           <p><Copy value={`${RECORD}feed.xml`}>Copy the feed for every exit</Copy></p>
         </div>
       </div>
-      <p className="proof">“Largest exit” is the largest of $10,000, $100,000, $1 million and $10 million that worked, at the prices of the day. The past was measured once a day from old blocks, and the present about once an hour. The full record is public, in <a href="https://github.com/joaodiniscosta/akhet/tree/data">the data branch</a>.</p>
+      <p className="proof">“Largest exit” is the largest of $10,000, $100,000, $1 million and $10 million that worked, at the prices of the day. The past was measured once a day from old blocks, and the present about once an hour. Vaults that Morpho no longer lists aren’t in it, so the past can look a little better than it was. The full record is public, in <a href="https://github.com/joaodiniscosta/akhet/tree/data">the data branch</a>.</p>
     </section>
   );
 }
