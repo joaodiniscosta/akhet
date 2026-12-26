@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
-<title>Akhet: exits that closed or opened</title><id>https://raw.githubusercontent.com/joaodiniscosta/akhet/data/feed.xml</id><link rel="self" href="https://raw.githubusercontent.com/joaodiniscosta/akhet/data/feed.xml"/><link href="https://joaodiniscosta.github.io/portfolio/akhet/#history"/><updated>2026-12-26T13:13:09.000Z</updated><author><name>Akhet</name></author>
-
+<title>Akhet: exits that closed or opened</title><id>https://raw.githubusercontent.com/joaodiniscosta/akhet/data/feed.xml</id><link rel="self" href="https://raw.githubusercontent.com/joaodiniscosta/akhet/data/feed.xml"/><link href="https://joaodiniscosta.github.io/portfolio/akhet/#history"/><updated>2026-12-26T17:44:58.000Z</updated><author><name>Akhet</name></author>
+<entry><title>Frax Ecosystem Accelerator on Ethereum: a $100,000 withdrawal no longer works. The largest that does is $10,000.</title><id>urn:akhet:ethereum:0x038d362028f89bcea7f598afb8d6ff44b0a16708:1798307098</id><updated>2026-12-26T17:44:58.000Z</updated><link href="https://joaodiniscosta.github.io/portfolio/akhet/#history"/><content>Frax Ecosystem Accelerator on Ethereum: a $100,000 withdrawal no longer works. The largest that does is $10,000.</content></entry>
 </feed>
