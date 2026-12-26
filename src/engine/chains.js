@@ -1,7 +1,7 @@
 // Public nodes, free and open to browsers. `batch` is how many calls each one takes per request.
 export const CHAINS = {
   1: {
-    id: 1, name: 'Ethereum',
+    id: 1, slug: 'ethereum', name: 'Ethereum',
     nodes: [
       { url: 'https://ethereum-rpc.publicnode.com', batch: 20 },
       { url: 'https://eth.drpc.org', batch: 1 },
@@ -9,6 +9,15 @@ export const CHAINS = {
     ],
     index: 'https://eth.blockscout.com',
     explorer: 'https://etherscan.io',
+    oracle: '0x54586bE62E3c3580375aE3723C145253060Ca0C2',
+    main: '0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2',
+    // Each factory can say whether it made a vault. That can't be faked by the vault itself.
+    factories: [
+      { at: '0xA1D94F746dEfa1928926b84fB2596c06926C0405', ask: 'isVaultV2', maker: 'Morpho' },
+      { at: '0x1897A8997241C1cD4bD0698647e4EB7213535c24', ask: 'isMetaMorpho', maker: 'Morpho' },
+      { at: '0xA9c3D3a366466Fa809d1Ae982Fb2c46E5fC41101', ask: 'isMetaMorpho', maker: 'Morpho' },
+      { at: '0x29a56a1b8214D9Cf7c5561811750D5cBDb45CC8e', ask: 'isProxy', maker: 'Euler' },
+    ],
     pools: {
       '0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2': 'Aave V3',
       '0x4e033931ad43597d96d6bcc25c280717730b58b1': 'Aave V3 Prime',
@@ -20,7 +29,7 @@ export const CHAINS = {
     },
   },
   8453: {
-    id: 8453, name: 'Base',
+    id: 8453, slug: 'base', name: 'Base',
     nodes: [
       { url: 'https://base-rpc.publicnode.com', batch: 20 },
       { url: 'https://mainnet.base.org', batch: 5 },
@@ -28,6 +37,13 @@ export const CHAINS = {
     ],
     index: 'https://base.blockscout.com',
     explorer: 'https://basescan.org',
+    oracle: '0x2Cc0Fc26eD4563A5ce5e8bdcfe1A2878676Ae156',
+    main: '0xa238dd80c259a72e81d7e4664a9801593f98d1c5',
+    factories: [
+      { at: '0x4501125508079A99ebBebCE205DeC9593C2b5857', ask: 'isVaultV2', maker: 'Morpho' },
+      { at: '0xFf62A7c278C62eD665133147129245053Bbf5918', ask: 'isMetaMorpho', maker: 'Morpho' },
+      { at: '0x7F321498A801A191a93C840750ed637149dDf8D0', ask: 'isProxy', maker: 'Euler' },
+    ],
     pools: { '0xa238dd80c259a72e81d7e4664a9801593f98d1c5': 'Aave V3' },
   },
 };

@@ -1,0 +1,56 @@
+// Runs the real check against the real nodes, with an address that belongs to an institution: npm run live
+import { CHAINS, checkChain, marketBoard, totals } from '../src/engine/index.js';
+import { createRpc } from '../src/engine/rpc.js';
+import { probed } from '../src/engine/drill.js';
+import { encode, decode } from '../src/engine/abi.js';
+import { dollars, percent } from '../src/format.js';
+
+const TREASURY = '0x464C71f6c2F760DdA6093dCB91C24c39e5d6e18c'; // Aave's treasury
+const VAULT = '0x093272C07700d3cA5301C3Bf9B3A392624179E2F'; // a listed Morpho vault on Ethereum
+const USDC = { 1: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', 8453: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' };
+const problems = [];
+const must = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) problems.push(what); };
+
+for (const chain of Object.values(CHAINS)) {
+  // A node that doesn't run the probe is skipped by the app, but a second opinion needs two that do.
+  let answers = 0;
+  for (const node of chain.nodes) {
+    try {
+      const rpc = createRpc([node]);
+      const { replies: [reply] } = await rpc.call([probed({ kind: 'market', pool: chain.main, asset: USDC[chain.id], balance: 2n }, TREASURY, 1n)], await rpc.block());
+      answers += 1; console.log(`     ${node.url} runs the probe: ${reply.status}`);
+    } catch (e) { console.log(`     ${node.url} doesn't run the probe: ${e.message}`); }
+  }
+  must(answers >= 2, `${chain.name}: ${answers} of ${chain.nodes.length} nodes run the probe`);
+
+  // A wrong factory address would quietly mark every vault as unrecognised.
+  const rpc = createRpc(chain.nodes);
+  const block = await rpc.block();
+  const says = async (f, vault) => decode(f.ask, (await rpc.call([{ to: f.at, data: encode(f.ask, [vault]) }], block)).replies[0].data);
+  for (const f of chain.factories) must(await says(f, TREASURY).catch(() => null) === false, `${chain.name}: ${f.maker} factory ${f.at} answers ${f.ask}`);
+  if (chain.id === 1) must((await Promise.all(chain.factories.map((f) => says(f, VAULT)))).includes(true), 'a real Morpho vault is recognised');
+}
+
+const board = await marketBoard(CHAINS[1]);
+console.log(`     Aave V3 at block ${board.block}: ${dollars(board.free)} of ${dollars(board.all)} free, ${board.rows.length} assets`);
+for (const r of board.rows.slice(0, 5)) console.log(`       ${r.symbol.padEnd(8)} ${dollars(r.all).padStart(8)} ${percent(r.share)}`);
+must(board.rows.length > 20 && board.all > 1e9 && board.free > 0 && board.free < board.all, 'the market reading makes sense');
+
+for (const chain of Object.values(CHAINS)) {
+  const rows = new Map();
+  const start = Date.now();
+  let list;
+  await checkChain(chain, TREASURY, {
+    onPositions: (found, info) => { list = info.list; found.forEach((p) => rows.set(p, { verdict: 'waiting' })); },
+    onResult: (p, r) => rows.set(p, r),
+  });
+  const all = [...rows].map(([p, r]) => ({ p, r }));
+  const sum = totals(all);
+  const by = (v) => all.filter(({ r }) => r.verdict === v).length;
+  console.log(`     ${chain.name}: ${all.length} deposits in ${Math.round((Date.now() - start) / 1000)} s, token list ${list}, ${dollars(sum.free)} of ${dollars(sum.all)}`);
+  console.log(`       open ${by('open')}, partial ${by('partial')}, shut ${by('shut')}, no answer ${by('unknown')}, confirmed by a second node ${all.filter(({ r }) => r.confirmed).length}`);
+  for (const { p, r } of all.filter(({ r: { verdict } }) => verdict !== 'open').slice(0, 14)) console.log(`       ${r.verdict} ${dollars(sum && p.price ? (Number(p.value) / 10 ** p.unit.decimals) * p.price : null)} ${p.unit.symbol} in ${p.title} (${p.maker ?? 'unrecognised'}) ${r.refusal?.kind ?? r.why ?? ''}`);
+  must(all.length > 0 && by('open') > 0, `${chain.name}: finds deposits and at least one open exit`);
+  must(by('unknown') <= all.length * 0.1, `${chain.name}: gets an answer for nine in ten`);
+}
+if (problems.length) { console.error(`\n${problems.length} problem(s):\n${problems.join('\n')}`); process.exit(1); }

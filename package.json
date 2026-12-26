@@ -1,24 +1,31 @@
 {
-  "name": "firedrill",
-  "version": "0.1.0",
-  "description": "Simulates withdrawing your DeFi deposits, to show which exits work",
+  "name": "akhet",
+  "version": "1.0.0",
+  "description": "Shows how much of a DeFi deposit could be withdrawn right now, by simulating the exit",
   "scripts": {
     "test": "vitest run",
+    "live": "node scripts/live.mjs",
+    "probe": "node contracts/compile.mjs",
     "dev": "vite",
     "build": "vite build"
   },
   "author": "João Dinis Costa",
   "dependencies": {
-    "@fontsource-variable/overpass": "^6.0.0",
-    "@fontsource-variable/overpass-mono": "^6.0.0",
+    "@fontsource-variable/archivo": "^6.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "viem": "^2.58.15"
   },
   "devDependencies": {
+    "@ethereumjs/common": "^10.2.0",
+    "@ethereumjs/statemanager": "^10.2.0",
+    "@ethereumjs/util": "^10.2.0",
+    "@ethereumjs/vm": "^10.2.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "solc": "^0.9.0",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
-  "type": "module"
+  "type": "module",
+  "license": "MIT"
 }

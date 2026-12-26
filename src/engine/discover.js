@@ -37,18 +37,17 @@ export async function tokensOf(chain, address, { fetch: fetcher = (...a) => fetc
   return { tokens: [...found], list: 'whole' };
 }
 
-/** The receipt tokens of every market Firedrill knows, read from the chain, so these never depend on the index. */
-export async function receiptsOf(rpc, chain, block) {
-  const pools = Object.keys(chain.pools);
+/** Every asset and receipt token of the given markets, read from the chain, so these never depend on the index. */
+export async function reservesOf(rpc, pools, block) {
   const lists = await inGroups(rpc, pools.map((to) => ({ to, data: encode('getReservesList') })), block);
-  const reads = pools.flatMap((to, i) => (decode('getReservesList', lists[i]) ?? []).map((asset) => ({ to, data: encode('getReserveData', [asset]) })));
-  const answers = await inGroups(rpc, reads, block);
-  return answers.flatMap((answer) => {
+  const listed = pools.flatMap((pool, i) => (decode('getReservesList', lists[i]) ?? []).map((asset) => ({ pool, asset })));
+  const answers = await inGroups(rpc, listed.map(({ pool, asset }) => ({ to: pool, data: encode('getReserveData', [asset]) })), block);
+  return answers.flatMap((answer, i) => {
     const words = decode('getReserveData', answer);
     if (!words) return [];
     // Version 3 keeps a small reserve number in word 7 and the receipt in word 8. Version 2 has the receipt in word 7.
     const receipt = words[7] < 65536n ? words[8] : words[7];
-    return receipt > 0n && receipt < 2n ** 160n ? [`0x${receipt.toString(16).padStart(40, '0')}`] : [];
+    return receipt > 0n && receipt < 2n ** 160n ? [{ ...listed[i], receipt: `0x${receipt.toString(16).padStart(40, '0')}` }] : [];
   });
 }
 
@@ -64,14 +63,16 @@ export async function readMany(rpc, reads, block) {
   return [...(await readMany(rpc, reads.slice(0, half), block)), ...(await readMany(rpc, reads.slice(half), block))];
 }
 
-async function inGroups(rpc, reads, block, size = 120) {
+export async function inGroups(rpc, reads, block, size = 120) {
   const groups = [];
   for (let i = 0; i < reads.length; i += size) groups.push(reads.slice(i, i + size));
   return (await Promise.all(groups.map((g) => readMany(rpc, g, block)))).flat();
 }
 
 /** Works out which tokens are deposits: shares in a standard vault, or receipts from an Aave-style market. */
-export async function positionsOf(rpc, chain, address, tokens, block) {
+export async function positionsOf(rpc, chain, address, tokens, block, reserves = []) {
+  const receipts = new Set(reserves.map((r) => r.receipt));
+  const listed = new Set(reserves.map((r) => r.pool));
   const balances = await inGroups(rpc, tokens.map((to) => ({ to, data: encode('balanceOf', [address]) })), block);
   const held = tokens.map((token, i) => ({ token, balance: decode('balanceOf', balances[i]) ?? 0n })).filter((t) => t.balance > 0n);
 
@@ -81,13 +82,23 @@ export async function positionsOf(rpc, chain, address, tokens, block) {
     const base = { chain: chain.id, token: t.token, balance: t.balance, decimals: said.decimals ?? 18, name: tidy(said.name), symbol: tidy(said.symbol, 16) };
     if (ADDRESS.test(said.POOL ?? '') && ADDRESS.test(said.UNDERLYING_ASSET_ADDRESS ?? '')) {
       const market = chain.pools[said.POOL.toLowerCase()];
-      return { ...base, kind: 'market', pool: said.POOL, asset: said.UNDERLYING_ASSET_ADDRESS, known: Boolean(market), title: market ?? 'Unrecognised market', value: t.balance };
+      // A fake receipt can claim to belong to Aave. Aave's own list says which ones do.
+      const real = receipts.has(t.token);
+      if (listed.has(said.POOL.toLowerCase()) && !real) return null;
+      return { ...base, kind: 'market', pool: said.POOL, asset: said.UNDERLYING_ASSET_ADDRESS, known: Boolean(market) && real, title: market ?? (tidy(said.name) || 'Unnamed market'), maker: market ?? null, value: t.balance };
     }
     if (ADDRESS.test(said.asset ?? '') && !/^0x0{40}$/.test(said.asset)) {
       return { ...base, kind: 'vault', asset: said.asset, title: tidy(said.name) || 'Unnamed vault' };
     }
     return null;
   }).filter(Boolean);
+
+  const vaults = candidates.filter((p) => p.kind === 'vault');
+  const asked = await inGroups(rpc, vaults.flatMap((p) => chain.factories.map((f) => ({ to: f.at, data: encode(f.ask, [p.token]) }))), block);
+  vaults.forEach((p, i) => {
+    const maker = chain.factories.find((f, k) => decode(f.ask, asked[i * chain.factories.length + k]) === true);
+    Object.assign(p, { known: Boolean(maker), maker: maker?.maker ?? null });
+  });
 
   const details = await inGroups(rpc, candidates.flatMap((p) => [
     { to: p.asset, data: encode('decimals') },

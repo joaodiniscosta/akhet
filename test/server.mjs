@@ -1,22 +1,41 @@
+// A stand-in for the public nodes, for looking at the interface without a network: node test/server.mjs
 import http from 'node:http';
-import { OWNER, at, chain, revert, token } from './fake.js';
-const E18 = 10n ** 18n; const o = OWNER;
-const CASH = at(0xa); const WETH = at(0x1a);
-const v = (name, held, liquid, refuse = 'insufficient liquidity', asset = CASH, price = 10n ** 12n) => ({ ...token({ symbol: 'v', decimals: 18, balances: { [o]: held } }), name: () => name, asset: () => asset, convertToAssets: (s) => s / price, redeem: (s) => { if (s / price > liquid) revert(refuse); return s / price; } });
-const POOL = '0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2'; const A = at(0xd);
-const usdc = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'; const rec = '0x98c23e9d8f34fefb1b7bd6a91b7ff122f4e16f5c';
-const C = {
-  [CASH]: token(), [WETH]: token({ symbol: 'WETH', decimals: 18 }),
-  [at(1)]: v('Steakhouse Prime USDC', 12500n * E18, 5012_340000n),
-  [at(2)]: v('Hyperithm USDC Apex', 2855n * E18, -1n, 'NotEnoughLiquidity()'),
-  [at(3)]: v('Gauntlet WETH Prime', 4n * E18, 10n ** 30n, '', WETH, 1n),
-  [at(4)]: { ...v('A vault with a queue', 900n * E18, 0n), redeem: () => 0n },
-  [A]: { ...token({ symbol: 'aUSDC', balances: { [o]: 4800_000000n } }), POOL: () => POOL, UNDERLYING_ASSET_ADDRESS: () => CASH },
-  [POOL]: { withdraw: (a, n) => { const w = n > 10n ** 60n ? 4800_000000n : n; if (w > 3600_000000n) revert('HealthFactorLowerThanLiquidationThreshold()'); return w; } },
-  [usdc]: token({ balances: { [rec]: 1325n } }), [rec]: { ...token() },
+import { OWNER as o, at, chain, revert, token } from './fake.js';
+import { CHAINS } from '../src/engine/chains.js';
+
+const E18 = 10n ** 18n;
+const { main, oracle, factories } = CHAINS[1];
+const ASSETS = [['USDC', 6, 5900, 13, 1], ['WETH', 18, 7200, 16, 3400], ['USDT', 6, 4700, 21, 1], ['weETH', 18, 3900, 96, 3650], ['WBTC', 8, 2600, 88, 91000], ['wstETH', 18, 2100, 71, 4100], ['cbBTC', 8, 1500, 90, 91000], ['USDe', 18, 700, 34, 1], ['LINK', 18, 260, 97, 14], ['DAI', 18, 190, 24, 1], ['AAVE', 18, 160, 100, 170], ['GHO', 18, 90, 11, 1], ['FRAX', 18, 14, 4, 1]];
+const C = { [main]: {}, [oracle.toLowerCase()]: {}, [factories[0].at.toLowerCase()]: {}, [factories[3].at.toLowerCase()]: {} };
+const info = ASSETS.map(([symbol, decimals, millions, free, price], i) => {
+  const all = BigInt(Math.round((millions * 1e6) / price)) * 10n ** BigInt(decimals);
+  const asset = at(0x1000000 + i); const receipt = at(0x2000000 + i);
+  C[asset] = token({ symbol, decimals, balances: { [receipt]: (all * BigInt(free)) / 100n } });
+  C[receipt] = { ...token({ symbol: `a${symbol}`, decimals, balances: { [o]: i < 2 ? BigInt([48200, 6][i]) * 10n ** BigInt(decimals) : 0n } }), totalSupply: () => all, POOL: () => main, UNDERLYING_ASSET_ADDRESS: () => asset };
+  return { asset, receipt, price, decimals };
+});
+const by = (a) => info.find((x) => x.asset === a.toLowerCase());
+C[main] = {
+  getReservesList: () => info.map((x) => x.asset),
+  getReserveData: (a) => [0n, 0n, 0n, 0n, 0n, 0n, 0n, 1n, BigInt(by(a).receipt), 0n],
+  withdraw: (a, n) => { const all = C[by(a).receipt].balanceOf(o); const w = n > 10n ** 60n ? all : n; if (by(a).decimals === 18 && w > 4n * E18) revert('HealthFactorLowerThanLiquidationThreshold()'); return w; },
 };
-const f = chain(C, { index: Object.keys(C).filter((k) => k !== POOL && k !== usdc), block: 26709000 });
-const empty = chain({}, { index: [], block: 40000000 });
-http.createServer(async (q, r) => { let b = ''; for await (const p of q) b += p; const u = q.headers['x-url'];
-  if (b.includes('0x18160ddd')) { const l = JSON.parse(b); r.end(JSON.stringify(l.map((c, i) => ({ id: c.id, result: `0x${(i ? 10000n : 1325n).toString(16).padStart(64, '0')}` })))); return; }
-  const x = await (u.includes('base') ? empty : f).fetch(u, { body: b }); r.end(await x.text()); }).listen(8999);
+C[oracle.toLowerCase()] = { getAssetPrice: (a) => BigInt(Math.round((by(a)?.price ?? 0) * 1e8)) };
+const usdc = info[0].asset; const weth = info[1].asset;
+const vault = (name, held, liquid, refuse = 'insufficient liquidity', asset = usdc, price = 10n ** 12n) => ({ ...token({ symbol: 'v', decimals: 18, balances: { [o]: held } }), name: () => name, asset: () => asset, convertToAssets: (s) => s / price, redeem: (s) => { if (s / price > liquid) revert(refuse); return s / price; } });
+const V = [
+  vault('Steakhouse Prime USDC', 125000n * E18, 50123_340000n), vault('Hyperithm USDC Apex', 28550n * E18, -1n, 'NotEnoughLiquidity()'),
+  vault('Gauntlet WETH Prime', 14n * E18, 10n ** 30n, '', weth, 1n), { ...vault('A vault with a queue', 900n * E18, 0n), redeem: () => 0n },
+  vault('Free money vault', 9000000n * E18, -1n, 'soon'), vault('EVK Vault eUSDC-64', 3570n * E18, -1n, 'E_OperationDisabled()'),
+  ...Array.from({ length: Number(process.env.MORE ?? 0) }, (_, i) => vault(`Small vault ${i + 1}`, BigInt(40 + i * 37) * E18, 10n ** 30n)),
+];
+V.forEach((v, i) => { C[at(0x3000 + i)] = v; });
+C[factories[0].at.toLowerCase()] = { isVaultV2: (v) => ![0x3004, 0x3005].includes(Number(BigInt(v))) };
+C[factories[3].at.toLowerCase()] = { isProxy: (v) => Number(BigInt(v)) === 0x3005 };
+const full = chain(C, { index: V.map((_, i) => at(0x3000 + i)), block: 26709000 });
+const empty = chain({}, { block: 40000000 });
+http.createServer(async (q, r) => {
+  let body = ''; for await (const part of q) body += part;
+  const url = q.headers['x-url'];
+  r.end(await (await (url.includes('base') ? empty : full).fetch(url, { body })).text());
+}).listen(8999);

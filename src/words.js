@@ -1,13 +1,8 @@
 import { percent } from './format.js';
 
-export function headline(r) {
-  return {
-    open: 'All of it gets out',
-    partial: `${percent(r.share)} gets out`,
-    shut: 'None of it gets out',
-    unknown: 'No clear answer',
-    waiting: 'Trying the door',
-  }[r.verdict];
+/** One or two words for the table. */
+export function status(r) {
+  return { open: 'All', partial: percent(r.share), shut: 'None', unknown: 'No answer', waiting: 'Testing' }[r.verdict];
 }
 
 // The contract writes this text, so anything that looks like a link is left out.
@@ -17,13 +12,13 @@ export function because(p, r) {
   if (r.verdict === 'waiting') return 'Simulating a full withdrawal.';
   if (r.verdict === 'unknown') {
     return {
-      disagree: 'Two nodes gave different answers for the same block, so neither is shown. Run the drill again in a minute.',
-      answer: 'The contract accepts the withdrawal but doesn’t report paying anything. It may use a request queue.',
-    }[r.why] ?? 'The public nodes didn’t finish the simulation. This says nothing about your deposit. Run the drill again in a minute.';
+      disagree: 'Two nodes gave different answers for the same block, so neither is shown. Check again in a minute.',
+      answer: 'The contract accepts the withdrawal, but no money arrives. It may use a request queue.',
+    }[r.why] ?? 'The public nodes didn’t finish the simulation. This says nothing about your deposit. Check again in a minute.';
   }
   if (r.verdict === 'open') {
-    const lost = p.kind === 'vault' && r.receive < p.value ? Number(((p.value - r.receive) * 10000n) / p.value) / 100 : 0;
-    return lost >= 0.1 ? `The full withdrawal works at this block, but you’d receive ${lost}% less than the vault says it’s worth.` : 'The full withdrawal works at this block.';
+    const lost = r.receive < p.value ? Number(((p.value - r.receive) * 10000n) / p.value) / 100 : 0;
+    return lost >= 0.1 ? `The full withdrawal works, but ${lost}% less arrives than the ${p.kind} says the deposit is worth.` : 'The full withdrawal works at this block.';
   }
   const thing = p.kind === 'vault' ? 'vault' : 'market';
   return {

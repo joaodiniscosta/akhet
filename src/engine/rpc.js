@@ -41,9 +41,12 @@ export function createRpc(nodes, { fetch: fetcher = (...a) => fetch(...a), timeo
         try {
           const replies = await post(node, part.map((c) => ({
             method: 'eth_call',
-            params: [{ to: c.to, data: c.data, ...(c.from && { from: c.from }) }, block],
+            params: [{ to: c.to, data: c.data, ...(c.from && { from: c.from }) }, block, ...(c.code ? [{ [c.to]: { code: c.code } }] : [])],
           })));
-          const read = replies.map(readReply);
+          const read = replies.map((reply, i) => {
+            const plain = readReply(reply);
+            return plain && part[i].read ? part[i].read(plain) : plain;
+          });
           if (read.includes(null)) throw new Error('Node error');
           return read;
         } catch (e) {

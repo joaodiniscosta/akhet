@@ -2,16 +2,17 @@ import { because } from '../src/words.js';
 import { describe, expect, it } from 'vitest';
 import { checkChain } from '../src/engine/index.js';
 import { createRpc, readReply } from '../src/engine/rpc.js';
+import { totals } from '../src/engine/totals.js';
 import { tidy } from '../src/engine/discover.js';
 import { readRefusal } from '../src/engine/reasons.js';
 import { OWNER, at, burnGas, chain, revert, token } from './fake.js';
 
-const CASH = at(0xa); const VAULT = at(0xb); const POOL = at(0xc); const RECEIPT = at(0xd); const BAD = at(0xe);
+const CASH = at(0xa); const VAULT = at(0xb); const POOL = at(0xc); const RECEIPT = at(0xd); const BAD = at(0xe); const FACTORY = at(0xfa); const ORACLE = at(0x0c1e);
 const NODES = [{ url: 'https://one', batch: 20 }, { url: 'https://two', batch: 1 }];
-const chainOf = (nodes = NODES) => ({ id: 1, nodes, index: 'https://index', pools: { [POOL]: 'Aave V3' } });
+const chainOf = (nodes = NODES) => ({ id: 1, nodes, index: 'https://index', slug: 'ethereum', oracle: ORACLE, factories: [{ at: FACTORY, ask: 'isVaultV2', maker: 'Morpho' }], pools: { [POOL]: 'Aave V3' } });
 
-async function check(contracts, { index, fetch, nodes } = {}) {
-  const fake = chain(contracts, { index: index ?? Object.keys(contracts) });
+async function check(contracts, { index, fetch, nodes, prices } = {}) {
+  const fake = chain(contracts, { prices, index: index ?? Object.keys(contracts) });
   const found = []; let info;
   await checkChain(chainOf(nodes), OWNER, {
     options: { fetch: fetch ? fetch(fake.fetch) : fake.fetch, pause: 0 },
@@ -70,7 +71,7 @@ describe('Aave-style markets', () => {
   const market = (free, limit = 10n ** 30n) => ({
     [CASH]: token({ balances: { [RECEIPT]: free } }),
     [RECEIPT]: { ...token({ symbol: 'aUSDC', balances: { [OWNER]: 1000_000000n } }), POOL: () => POOL, UNDERLYING_ASSET_ADDRESS: () => CASH },
-    [POOL]: { withdraw: (asset, amount) => {
+    [POOL]: { getReservesList: () => [CASH], getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, BigInt(RECEIPT), 0n, 0n], withdraw: (asset, amount) => {
       const wanted = amount > 10n ** 60n ? 1000_000000n : amount;
       if (wanted > limit) revert('HealthFactorLowerThanLiquidationThreshold()');
       if (wanted > free) revert();
@@ -91,7 +92,38 @@ describe('Aave-style markets', () => {
     const c = market(10n ** 12n); const other = at(0xf);
     c[other] = c[POOL]; c[RECEIPT].POOL = () => other;
     const { found: [r] } = await check(c);
-    expect(r).toMatchObject({ known: false, title: 'Unrecognised market' });
+    expect(r).toMatchObject({ known: false, maker: null, title: 'aUSDC' });
+  });
+});
+
+describe('money', () => {
+  const vouched = { [FACTORY]: { isVaultV2: (v) => v.toLowerCase() === VAULT } };
+  const sum = async (contracts, prices = { [CASH]: 1 }) => {
+    const { found } = await check(contracts, { prices, index: Object.keys(contracts).filter((a) => a !== FACTORY) });
+    return totals(found.map((r) => ({ p: r, r })));
+  };
+  it('adds up what leaves and what stays, in dollars', async () => {
+    expect(await sum({ [CASH]: cash, [VAULT]: vault(250_000000n), ...vouched })).toMatchObject({ all: 1000, counted: 1, claims: 0 });
+    expect((await sum({ [CASH]: cash, [VAULT]: vault(250_000000n), ...vouched })).free).toBeCloseTo(250, 0);
+  });
+  it('counts the money that arrives, not the money the contract says it paid', async () => {
+    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(10n ** 12n, { pays: () => 7_000000n }) });
+    expect(r).toMatchObject({ verdict: 'open', receive: 7_000000n });
+  });
+  it('leaves out millions that an unknown contract only claims to hold', async () => {
+    const fake = vault(-1n, { held: 10n ** 12n * 10n ** 18n });
+    expect(await sum({ [CASH]: cash, [VAULT]: fake })).toMatchObject({ all: 0, free: 0, claims: 1 });
+  });
+  it('says when a deposit has no price', async () => {
+    expect(await sum({ [CASH]: cash, [VAULT]: vault(10n ** 12n), ...vouched }, {})).toMatchObject({ counted: 0, unpriced: 1 });
+  });
+  it('ignores a fake receipt that claims to belong to Aave', async () => {
+    const FAKE = at(0xbad);
+    const { found } = await check({
+      [CASH]: cash, [POOL]: { getReservesList: () => [CASH], getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, 1n << 100n, 0n, 0n], withdraw: () => 5n },
+      [FAKE]: { ...token({ balances: { [OWNER]: 10n ** 15n } }), POOL: () => POOL, UNDERLYING_ASSET_ADDRESS: () => CASH },
+    });
+    expect(found).toHaveLength(0);
   });
 });
 
@@ -114,6 +146,15 @@ describe('when things go wrong', () => {
     const lying = chain({ [CASH]: cash, [VAULT]: vault(-1n) }, {});
     const { found: [r] } = await check(good, { fetch: (real) => (u, i) => (u === 'https://two' ? lying.fetch(u, i) : real(u, i)) });
     expect(r).toMatchObject({ verdict: 'unknown', why: 'disagree' });
+  });
+  it('refuses to answer when a node ignores the probe', async () => {
+    const deaf = (real) => (u, i) => {
+      if (!i?.body) return real(u, i);
+      const body = JSON.parse(i.body); const strip = (r) => (r.params[2] ? { ...r, params: [{ ...r.params[0], to: at(0x99) }, r.params[1]] } : r);
+      return real(u, { ...i, body: JSON.stringify(Array.isArray(body) ? body.map(strip) : strip(body)) });
+    };
+    const { found: [r] } = await check(good, { fetch: deaf });
+    expect(r).toMatchObject({ verdict: 'unknown', why: 'node' });
   });
   it('survives a hostile token that burns all the gas', async () => {
     const { found } = await check({ [BAD]: { balanceOf: burnGas }, ...good });
