@@ -5,6 +5,13 @@ export function status(r) {
   return { open: 'All', partial: percent(r.share), shut: 'None', unknown: 'No answer', waiting: 'Testing' }[r.verdict];
 }
 
+/** The reason in a word or two. The full sentence is one click away. */
+export function reason(r) {
+  if (r.verdict === 'waiting' || r.verdict === 'open') return '';
+  if (r.verdict === 'unknown') return { disagree: 'Nodes disagree', answer: 'No money arrives' }[r.why] ?? 'Nodes busy';
+  return { cash: 'No free cash', shortfall: 'Contract fails', debt: 'Covers a loan', paused: 'Paused', gate: 'Not allowed', wait: 'Waiting period', silent: 'Refused', other: 'Refused' }[r.refusal?.kind ?? 'silent'];
+}
+
 // The contract writes this text, so anything that looks like a link is left out.
 const quote = (said) => (said && !/https?:|www\.|\.[a-z]{2,}/i.test(said) ? ` Its answer was “${said}”.` : '');
 

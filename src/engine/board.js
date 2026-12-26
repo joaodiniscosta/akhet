@@ -22,7 +22,7 @@ export async function marketBoard(chain, options) {
     const unit = { decimals, symbol: tidy(symbol, 16) || 'token' };
     const all = usd({ price, unit }, deposited);
     const free = Math.min(all, usd({ price, unit }, cash));
-    return [{ asset, symbol: unit.symbol, all, free, share: free / all }];
+    return [{ asset, symbol: unit.symbol, price, all, free, share: free / all }];
   }).sort((a, b) => b.all - a.all);
   if (!rows.length) throw new Error('No market data');
   return { block, rows, all: rows.reduce((s, r) => s + r.all, 0), free: rows.reduce((s, r) => s + r.free, 0) };
