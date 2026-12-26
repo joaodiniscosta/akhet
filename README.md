@@ -4,6 +4,10 @@
 
 You don't connect a wallet or sign anything, and there's no server.
 
+<a href="https://joaodiniscosta.github.io/akhet/"><img src="docs/demo.webp" width="100%" alt="Demo of Akhet: 59% of the money in Aave could leave now. The treasury of Aave is checked, 133 deposits are tested, and $12.1M of its $14.5M could leave. One deposit of $2.35M is stuck because the market has no free cash. The hourly record shows which exits closed, and the same check runs on a phone."></a>
+
+**[Open Akhet](https://joaodiniscosta.github.io/akhet/)** or [watch the demo as a video](https://joaodiniscosta.github.io/akhet/demo.mp4). The check in it is a real one from 26 December 2026, sped up.
+
 ## Why
 
 Vaults and lending markets lend your deposit out. When too many people leave at once, the balance on your screen stays the same, but the withdrawal fails.
