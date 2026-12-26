@@ -1,6 +1,6 @@
 {
   "name": "akhet",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Shows how much of a DeFi deposit could be withdrawn right now, by simulating the exit",
   "scripts": {
     "test": "vitest run",
@@ -27,5 +27,5 @@
     "vitest": "^5.1.2"
   },
   "type": "module",
-  "license": "MIT"
+  "license": "AGPL-3.0-only"
 }

@@ -81,4 +81,4 @@ node history/record.mjs data   # add one measurement to a local record
 
 `src/engine` has no dependency on the interface, so it can run anywhere with `fetch`.
 
-Made by [João Dinis Costa](https://joaodiniscosta.github.io/portfolio/). MIT licence. Not financial advice.
+Made by [João Dinis Costa](https://joaodiniscosta.github.io/portfolio/). [AGPL-3.0](LICENSE): use it, change it and share it, but if you publish a changed version, also as a website, its code has to be open under the same licence, with my name kept. Not financial advice.
