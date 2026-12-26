@@ -11,11 +11,11 @@ export default function Horizon({ blocks, label, active, onActive, onPick }) {
   const shown = rest > 0 ? [...large, { id: 'rest', name: `${small.length} more`, size: rest, share: small.reduce((sum, b) => sum + b.size * b.share, 0) / rest, second: small.reduce((sum, b) => sum + b.size * (b.second ?? 0), 0) / rest }] : large;
   return (
     <div className="horizon" role="img" aria-label={label} onMouseLeave={() => onActive?.(null)}>
-      {shown.map((b) => (
+      {shown.map((b, i) => (
         <div
           key={b.id}
           className={`block${b.waiting ? ' is-waiting' : ''}${active === b.id ? ' is-active' : ''}`}
-          style={{ flexGrow: b.size / all, '--share': b.share, '--second': b.second ?? 0 }}
+          style={{ flexGrow: b.size / all, '--share': b.share, '--second': b.second ?? 0, '--i': Math.min(i, 30) }}
           onMouseEnter={() => onActive?.(b.id)}
           onClick={() => b.id !== 'rest' && onPick?.(b.id)}
         >

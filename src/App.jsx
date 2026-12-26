@@ -5,6 +5,7 @@ import History from './History.jsx';
 import { useRecord } from './record.js';
 import { askToNotify, canNotify, changes, loadWatch, notify, saveWatch, snapshot } from './watch.js';
 import { short } from './format.js';
+import { useDawn } from './dawn.js';
 import Board from './Board.jsx';
 import Results from './Results.jsx';
 import { CHAINS, checkChain, marketBoard } from './engine/index.js';
@@ -63,6 +64,7 @@ export default function App() {
   const [state, setState] = useState(FRESH);
   const [busy, setBusy] = useState(false);
   const live = useBoard();
+  useDawn(Boolean(live.board || live.failed || window.location.hash.length > 1));
   const run = useRef(0);
 
   const [watch, setWatch] = useState(loadWatch);

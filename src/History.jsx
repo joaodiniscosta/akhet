@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import Copy from './Copy.jsx';
 import Strip from './Strip.jsx';
+import Sun from './Sun.jsx';
+import { useSort } from './sort.jsx';
 import { CHAINS } from './engine/chains.js';
 import { DAYS, RECORD, SIZE, feedOf } from './record.js';
 import { dollars } from './format.js';
@@ -11,14 +13,23 @@ const when = (t) => new Date(t * 1000).toLocaleString('en-GB', { day: 'numeric',
 const day = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export const openShare = (e) => (e.open === null ? '–' : e.open >= 0.9995 ? '100%' : `${Math.floor(e.open * 1000) / 10}%`);
 
+const COLUMNS = {
+  exit: { name: 'Exit', get: (e) => e.name, up: true },
+  all: { name: 'Deposited', get: (e) => e.all },
+  now: { name: 'Largest exit now', get: (e) => e.now.usual * 5 + e.now.either },
+  open: { name: '$100k worked', get: (e) => e.open },
+};
+
 export default function History({ record, failed }) {
   const [show, setShow] = useState('all');
   const [more, setMore] = useState(false);
+  const { sorted, head, menu } = useSort(COLUMNS);
   if (!record) {
     return (
       <section className="panel" aria-labelledby="history-title">
         <h1 id="history-title">{failed ? 'The record didn’t load' : 'Opening the record'}</h1>
         {failed && <p className="under">GitHub didn’t answer. Try again in a minute.</p>}
+        {!failed && <div className="horizon is-empty"><Sun /></div>}
       </section>
     );
   }
@@ -27,7 +38,7 @@ export default function History({ record, failed }) {
   const works = live.filter((e) => e.now.usual >= SIZE);
   const order = [...live].sort((a, b) => Number(a.now.usual >= SIZE) - Number(b.now.usual >= SIZE) || a.open - b.open || b.all - a.all);
   const lists = { all: order, closed: order.filter((e) => e.now.usual < SIZE), ever: order.filter((e) => e.open < 0.9995) };
-  const chosen = lists[show];
+  const chosen = sorted(lists[show]);
   const shown = more ? chosen : chosen.slice(0, FIRST);
   const choose = (id) => { setShow(id); setMore(false); };
   return (
@@ -48,10 +59,11 @@ export default function History({ record, failed }) {
         <div className="filters" role="group" aria-label="Which exits to show">
           {[['all', 'All'], ['closed', 'Closed now'], ['ever', 'Ever closed']].map(([id, name]) => <button key={id} type="button" aria-pressed={show === id} onClick={() => choose(id)}>{name} <span>{lists[id].length}</span></button>)}
         </div>
+        {chosen.length > 1 && menu('closed first')}
         {chosen.length === 0 ? <p className="nothing">None.</p> : (
           <table className="record">
             <colgroup><col style={{ width: '24%' }} /><col style={{ width: '9%' }} /><col style={{ width: '17%' }} /><col style={{ width: '10%' }} /><col style={{ width: '30%' }} /><col style={{ width: '10%' }} /></colgroup>
-            <thead><tr><th scope="col">Exit</th><th scope="col" className="n">Deposited</th><th scope="col" className="n">Largest exit now</th><th scope="col" className="n">$100k worked</th><th scope="col">Last {DAYS} days</th><th scope="col">Alerts</th></tr></thead>
+            <thead><tr>{head('exit')}{head('all', 'n')}{head('now', 'n')}{head('open', 'n')}<th scope="col">Last {DAYS} days</th><th scope="col">Alerts</th></tr></thead>
             <tbody>
               {shown.map((e) => (
                 <tr key={e.key}>

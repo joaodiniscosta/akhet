@@ -3,6 +3,8 @@ import Copy from './Copy.jsx';
 import Figures from './Figures.jsx';
 import Horizon from './Horizon.jsx';
 import Strip from './Strip.jsx';
+import Sun from './Sun.jsx';
+import { useSort } from './sort.jsx';
 import { openShare } from './History.jsx';
 import { feedOf, keyOf } from './record.js';
 import { CHAINS, totals } from './engine/index.js';
@@ -21,7 +23,7 @@ const left = (p, r) => (r.verdict === 'open' || taken(r) >= p.value - p.value / 
 const isLimited = ({ r }) => r.verdict === 'shut' || r.verdict === 'partial';
 const isStuck = (x) => isLimited(x) && left(x.p, x.r) > 0n;
 const secondShare = (p, r) => (r.forced ? Math.max(0, Math.min(1, Number((taken(r) * 10000n) / p.value) / 10000) - (r.share ?? 0)) : 0);
-const why = (p, r) => (r.forced ? `Second way out: ${percent(Math.min(1, Number((taken(r) * 10000n) / p.value) / 10000))}` : reason(r));
+const why = (p, r) => (r.forced ? `Second way: ${percent(Math.min(1, Number((taken(r) * 10000n) / p.value) / 10000))}` : reason(r));
 
 function Second({ p, r }) {
   const { forced } = r;
@@ -105,6 +107,19 @@ const Row = memo(function Row({ p, r, owner, past, isActive, isOpen, onToggle, o
   );
 });
 
+const worth = ({ p }) => usd(p, p.value) ?? 0;
+const inDollars = (x, value) => usd(x.p, value) ?? null;
+const answered = ({ r }) => ['open', 'partial', 'shut'].includes(r.verdict);
+const COLUMNS = {
+  deposit: { name: 'Deposit', get: ({ p }) => p.unit.symbol, up: true },
+  where: { name: 'Where', get: ({ p }) => p.title, up: true },
+  net: { name: 'Network', get: ({ p }) => CHAINS[p.chain].name, up: true },
+  value: { name: 'Value', get: (x) => inDollars(x, x.p.value) },
+  free: { name: 'Could leave now', get: (x) => (answered(x) ? inDollars(x, x.r.receive) : null) },
+  left: { name: 'Would stay', get: (x) => (answered(x) ? inDollars(x, left(x.p, x.r)) : null) },
+  share: { name: 'Share', get: (x) => (answered(x) ? (x.r.verdict === 'open' ? 1 : x.r.share ?? 0) : null) },
+};
+
 export default function Results({ owner, asked, chains, positions, busy, record, watching, news, onWatch, onAgain }) {
   const [active, setActive] = useState(null);
   const [open, setOpen] = useState({}); // undefined: never opened, so its detail isn't built yet
@@ -122,13 +137,13 @@ export default function Results({ owner, asked, chains, positions, busy, record,
   const missing = names(chains, (c) => c.list === 'missing');
   const whole = !failed && !cut && !missing;
   const sum = totals(listed);
-  const worth = ({ p }) => usd(p, p.value) ?? 0;
   // The order depends only on what's known before the tests: recognised first, then the largest. Results never move a row.
   const order = useMemo(() => [...listed].sort((a, b) => Number(b.p.known) - Number(a.p.known) || worth(b) - worth(a)), [listed]);
   const stuck = order.filter(isStuck);
   const second = order.filter(({ r }) => r.forced);
   const free = order.filter(({ r }) => r.verdict === 'open');
-  const chosen = { all: order, stuck, second, free }[show];
+  const { sorted, head, menu } = useSort(COLUMNS, !busy); // while deposits are being tested, no row moves
+  const chosen = sorted({ all: order, stuck, second, free }[show]);
   const shown = more ? chosen : chosen.slice(0, FIRST);
   const rest = chosen.slice(FIRST);
   const drawn = order.filter((x) => worth(x) > 0 && (busy ? x.p.known : x.r.verdict !== 'unknown' && (x.p.known || x.r.verdict === 'open'))).sort((a, b) => worth(b) - worth(a));
@@ -187,7 +202,7 @@ export default function Results({ owner, asked, chains, positions, busy, record,
               label={title()} active={active} onActive={setActive} onPick={pick}
               blocks={drawn.map((x) => ({ id: key(x.p), name: x.p.unit.symbol, size: worth(x), share: x.r.verdict === 'open' ? 1 : x.r.share ?? 0, second: secondShare(x.p, x.r), waiting: x.r.verdict === 'waiting' }))}
             />
-          ) : <div className="horizon is-empty" />}
+          ) : <div className="horizon is-empty"><Sun /></div>}
         </>
       )}
 
@@ -196,10 +211,11 @@ export default function Results({ owner, asked, chains, positions, busy, record,
           <div className="filters" role="group" aria-label="Which deposits to show">
             {[['all', 'All', order.length], ['stuck', 'Stuck', stuck.length], ...(second.length ? [['second', 'Second way out', second.length]] : []), ['free', 'Could leave', free.length]].map(([id, name, n]) => <button key={id} type="button" aria-pressed={show === id} onClick={() => choose(id)}>{name} <span>{n}</span></button>)}
           </div>
+          {chosen.length > 1 && menu('largest first')}
           {chosen.length === 0 ? <p className="nothing">{busy ? 'None so far.' : 'None.'}</p> : (
             <table className="results">
-              <colgroup><col style={{ width: '17%' }} /><col style={{ width: '22%' }} /><col style={{ width: '9%' }} /><col style={{ width: '10%' }} /><col style={{ width: '13%' }} /><col style={{ width: '11%' }} /><col style={{ width: '8%' }} /><col style={{ width: '10%' }} /></colgroup>
-              <thead><tr><th scope="col">Deposit</th><th scope="col">Where</th><th scope="col">Network</th><th scope="col" className="n">Value</th><th scope="col" className="n">Could leave now</th><th scope="col" className="n">Would stay</th><th scope="col" className="n">Share</th><th scope="col">Why</th></tr></thead>
+              <colgroup><col style={{ width: '16%' }} /><col style={{ width: '22%' }} /><col style={{ width: '9%' }} /><col style={{ width: '10%' }} /><col style={{ width: '13%' }} /><col style={{ width: '11%' }} /><col style={{ width: '8%' }} /><col style={{ width: '11%' }} /></colgroup>
+              <thead><tr>{head('deposit')}{head('where')}{head('net')}{head('value', 'n')}{head('free', 'n')}{head('left', 'n')}{head('share', 'n')}<th scope="col">Why</th></tr></thead>
               <tbody>{shown.map(({ p, r }) => <Row key={key(p)} p={p} r={r} owner={owner} past={record?.byKey.get(keyOf(CHAINS[p.chain], p.token))} isActive={active === key(p)} isOpen={open[key(p)]} onToggle={toggle} onActive={setActive} />)}</tbody>
             </table>
           )}

@@ -7,7 +7,7 @@ import { CHAINS } from '../src/engine/chains.js';
 
 const E18 = 10n ** 18n;
 const { main, oracle, factories } = CHAINS[1];
-const ASSETS = [['USDC', 6, 5900, 13, 1], ['WETH', 18, 7200, 16, 3400], ['USDT', 6, 4700, 21, 1], ['weETH', 18, 3900, 96, 3650], ['WBTC', 8, 2600, 88, 91000], ['wstETH', 18, 2100, 71, 4100], ['cbBTC', 8, 1500, 90, 91000], ['USDe', 18, 700, 34, 1], ['LINK', 18, 260, 97, 14], ['DAI', 18, 190, 24, 1], ['AAVE', 18, 160, 100, 170], ['GHO', 18, 90, 11, 1], ['FRAX', 18, 14, 4, 1]];
+const ASSETS = [['USDC', 6, 5900, 13, 1], ['WETH', 18, 7200, 16, 3400], ['USDT', 6, 4700, 21, 1], ['weETH', 18, 3900, 96, 3650], ['WBTC', 8, 2600, 88, 91000], ['wstETH', 18, 2100, 71, 4100], ['cbBTC', 8, 1500, 90, 91000], ['USDe', 18, 700, 34, 1], ['LINK', 18, 260, 97, 14], ['DAI', 18, 190, 24, 1], ['AAVE', 18, 160, 100, 170], ['GHO', 18, 90, 11, 1], ['FRAX', 18, 14, 4, 1], ['sUSD', 18, 0.09, 60, 1], ['BAL', 18, 0.04, 100, 1], ['STG', 18, 0.002, 80, 0.2]];
 const C = { [main]: {}, [oracle.toLowerCase()]: {}, [factories[0].at.toLowerCase()]: {}, [factories[3].at.toLowerCase()]: {} };
 const info = ASSETS.map(([symbol, decimals, millions, free, price], i) => {
   const all = BigInt(Math.round((millions * 1e6) / price)) * 10n ** BigInt(decimals);
