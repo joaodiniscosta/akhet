@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, memo, useCallback, useMemo, useState } from 'react';
 import Figures from './Figures.jsx';
 import Horizon from './Horizon.jsx';
 import { CHAINS, totals } from './engine/index.js';
@@ -6,11 +6,13 @@ import { usd } from './engine/prices.js';
 import { amount, dollars, percent, short } from './format.js';
 import { because, byHand, reason, status } from './words.js';
 
-const RANK = { shut: 0, partial: 0, unknown: 1, waiting: 2, open: 3 };
+const FIRST = 25;
 const money = (p, value) => (p.price === null ? amount(value, p.unit) : dollars(usd(p, value)));
 const key = (p) => `${p.chain}${p.token}`;
 const names = (chains, list) => Object.entries(chains).filter(([, c]) => list(c)).map(([id]) => CHAINS[id].name).join(' and ');
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const left = (p, r) => (r.verdict === 'open' || r.receive > p.value ? 0n : p.value - r.receive);
+const isStuck = ({ r }) => r.verdict === 'shut' || r.verdict === 'partial';
 
 function Copy({ value, children = 'Copy' }) {
   const [done, setDone] = useState(false);
@@ -21,13 +23,21 @@ function Copy({ value, children = 'Copy' }) {
 function Detail({ p, r, owner }) {
   const chain = CHAINS[p.chain];
   const hand = byHand(p, owner, r);
+  const answered = r.verdict !== 'unknown';
   return (
     <div className="detail">
       <div>
         <p className="why-not">{because(p, r)}</p>
-        {r.verdict === 'partial' && <p>{amount(r.receive, p.unit)} could leave now, and {amount(p.value > r.receive ? p.value - r.receive : 0n, p.unit)} would stay.</p>}
+        <dl className="values">
+          <div><dt>Deposit</dt><dd>{amount(p.value, p.unit)}</dd></div>
+          <div><dt>Value</dt><dd>{dollars(usd(p, p.value))}</dd></div>
+          {answered && <div><dt>Could leave now</dt><dd>{amount(r.receive, p.unit)}</dd></div>}
+          {answered && <div><dt>Would stay</dt><dd>{amount(left(p, r), p.unit)}</dd></div>}
+          <div><dt>Network</dt><dd>{chain.name}</dd></div>
+        </dl>
+        {p.maker === 'Morpho' && r.verdict !== 'open' && <p>Akhet tests the standard withdrawal. When cash runs short, Morpho’s own app can offer <a href="https://docs.morpho.org/get-started/resources/apps/vault/" target="_blank" rel="noopener noreferrer">other ways out of some vaults</a>, so check there too.</p>}
         {!p.known && <p>Akhet doesn’t recognise who made this contract. {r.verdict === 'open' ? 'The money did arrive in the simulation.' : 'The deposit is left out of the total, because anyone can write a contract that claims to hold money.'}</p>}
-        {r.block && <p className="proof">Block {r.block.toLocaleString('en-GB')}{r.checked ? `, ${count(r.checked, 'simulation', 'simulations')}` : ''}.{r.verdict !== 'unknown' && (r.confirmed ? ' A second node agrees.' : ' No second node was free to check.')}</p>}
+        {r.block && <p className="proof">Block {r.block.toLocaleString('en-GB')}{r.checked ? `, ${count(r.checked, 'simulation', 'simulations')}` : ''}.{answered && (r.confirmed ? ' A second node agrees.' : ' No second node was free to check.')}</p>}
       </div>
       <div>
         <h4>Leave without the website</h4>
@@ -44,85 +54,130 @@ function Detail({ p, r, owner }) {
   );
 }
 
+const Row = memo(function Row({ p, r, owner, isActive, isOpen, onToggle, onActive }) {
+  const id = key(p);
+  const settled = r.verdict !== 'waiting';
+  const answered = settled && r.verdict !== 'unknown';
+  const why = reason(r);
+  const toggle = () => settled && onToggle(id);
+  return (
+    <Fragment>
+      <tr id={`row-${id}`} className={`row is-${r.verdict}${settled ? ' is-settled' : ''}${isActive ? ' is-active' : ''}`} onMouseEnter={() => onActive(id)} onMouseLeave={() => onActive(null)} onClick={toggle}>
+        <th scope="row"><button type="button" className="expand" disabled={!settled} aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); toggle(); }}>{amount(p.value, p.unit)}</button></th>
+        <td className="where">{p.title}{!p.known && <span className="note">Unrecognised</span>}</td>
+        <td className="net">{CHAINS[p.chain].name}</td>
+        <td className="n">{dollars(usd(p, p.value))}</td>
+        <td className="n late">{answered && money(p, r.receive)}</td>
+        <td className="n late">{answered && money(p, left(p, r))}</td>
+        <td className="n strong late">{status(r)}</td>
+        <td className="why late">{why}</td>
+        <td className="brief late" aria-hidden="true">
+          <strong>{p.price === null ? 'No price' : answered && r.verdict !== 'open' ? `${dollars(usd(p, r.receive))} of ${dollars(usd(p, p.value))}` : dollars(usd(p, p.value))}</strong>
+          <span>{status(r)}{why && `, ${why.toLowerCase()}`}</span>
+        </td>
+      </tr>
+      <tr className="opened" hidden={!settled}><td colSpan="9"><div className={`fold${isOpen ? ' is-open' : ''}`} inert={!isOpen}><div>{isOpen !== undefined && <Detail p={p} r={r} owner={owner} />}</div></div></td></tr>
+    </Fragment>
+  );
+});
+
 export default function Results({ owner, asked, chains, positions, busy, onAgain }) {
   const [active, setActive] = useState(null);
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState({}); // undefined: never opened, so its detail isn't built yet
+  const [show, setShow] = useState('all');
+  const [more, setMore] = useState(false);
+  const toggle = useCallback((id) => setOpen((o) => ({ ...o, [id]: !o[id] })), []);
+
+  // Nothing is listed until both networks have said what they hold, so the list never shifts once it's there.
+  const found = Object.values(chains);
+  const ready = !busy || (found.length === Object.keys(CHAINS).length && found.every((c) => c.status !== 'looking'));
+  const listed = ready ? positions : [];
 
   const failed = names(chains, (c) => c.status === 'failed');
   const cut = names(chains, (c) => c.list === 'cut');
   const missing = names(chains, (c) => c.list === 'missing');
   const whole = !failed && !cut && !missing;
-  const sum = totals(positions);
-  const stays = ({ p, r }) => (r.verdict === 'open' ? 0 : (usd(p, p.value) ?? 0) - (usd(p, r.receive ?? 0n) ?? 0));
-  const sorted = [...positions].sort((a, b) => RANK[a.r.verdict] - RANK[b.r.verdict] || Number(b.p.known) - Number(a.p.known) || stays(b) - stays(a) || (usd(b.p, b.p.value) ?? 0) - (usd(a.p, a.p.value) ?? 0));
-  const drawn = positions.filter(({ p, r }) => usd(p, p.value) > 0 && r.verdict !== 'unknown' && (p.known || r.verdict === 'open')).sort((a, b) => usd(b.p, b.p.value) - usd(a.p, a.p.value));
-
-  const left = busy ? [] : [
-    sum.claims && count(sum.claims, 'stuck deposit in a contract Akhet doesn’t recognise', 'stuck deposits in contracts Akhet doesn’t recognise'),
-    sum.unpriced && count(sum.unpriced, 'without a dollar price', 'without a dollar price'),
-    sum.unanswered && count(sum.unanswered, 'with no clear answer', 'with no clear answer'),
-  ].filter(Boolean);
-  const stuck = positions.filter(({ r }) => r.verdict === 'shut' || r.verdict === 'partial').length;
-  const block = Math.max(0, ...positions.map(({ r }) => r.block ?? 0));
+  const sum = totals(listed);
+  const worth = ({ p }) => usd(p, p.value) ?? 0;
+  // The order depends only on what's known before the tests: recognised first, then the largest. Results never move a row.
+  const order = useMemo(() => [...listed].sort((a, b) => Number(b.p.known) - Number(a.p.known) || worth(b) - worth(a)), [listed]);
+  const stuck = order.filter(isStuck);
+  const free = order.filter(({ r }) => r.verdict === 'open');
+  const chosen = { all: order, stuck, free }[show];
+  const shown = more ? chosen : chosen.slice(0, FIRST);
+  const rest = chosen.slice(FIRST);
+  const drawn = order.filter((x) => worth(x) > 0 && (busy ? x.p.known : x.r.verdict !== 'unknown' && (x.p.known || x.r.verdict === 'open'))).sort((a, b) => worth(b) - worth(a));
+  const tested = listed.length - sum.waiting;
+  const block = Math.max(0, ...listed.map(({ r }) => r.block ?? 0));
 
   const title = () => {
-    if (!positions.length) {
-      if (busy) return 'Looking for deposits on Ethereum and Base';
+    if (!ready) return 'Looking for deposits';
+    if (!listed.length) {
       if (failed.includes(' and ')) return 'The check couldn’t run';
       return whole ? 'No deposits found in Aave, Spark or standard vaults' : 'No deposits found, but the check is incomplete';
     }
-    if (busy && !sum.counted) return `Testing ${count(positions.length, 'deposit', 'deposits')}`;
-    if (!sum.counted) return `${count(positions.length, 'deposit', 'deposits')} found, none with a dollar value`;
-    const part = `${dollars(sum.free)} of ${dollars(sum.all)}`;
-    if (busy) return `${part} so far, ${sum.waiting} to test`;
+    if (busy) return `Testing ${count(listed.length, 'deposit', 'deposits')}`;
+    if (!sum.counted) return `${count(listed.length, 'deposit', 'deposits')} found, none with a dollar value`;
     if (sum.all - sum.free < Math.max(0.01, sum.all * 0.0001)) return whole && !sum.unanswered ? `All ${dollars(sum.all)} could leave now` : `All ${dollars(sum.all)} found so far could leave now`;
-    return `${part} could leave now`;
+    return `${dollars(sum.free)} of ${dollars(sum.all)} could leave now`;
   };
-  const pick = (id) => { setOpen(id); requestAnimationFrame(() => document.getElementById(`row-${id}`)?.scrollIntoView({ block: 'center' })); };
+  const out = [
+    sum.claims && `${sum.claims} stuck and unrecognised`,
+    sum.unpriced && `${sum.unpriced} without a price`,
+    sum.unanswered && `${sum.unanswered} with no answer`,
+  ].filter(Boolean);
+  const pick = (id) => {
+    setShow('all'); setMore(true); setOpen((o) => ({ ...o, [id]: true }));
+    requestAnimationFrame(() => document.getElementById(`row-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  };
+  const choose = (id) => { setShow(id); setMore(false); };
 
   return (
-    <section className="panel" aria-labelledby="results-title">
+    <section className="panel" aria-labelledby="results-title" aria-busy={busy}>
       <div className="headline">
         <h2 id="results-title" aria-live="polite">{title()}</h2>
-        {!busy && <p><button type="button" className="quiet" onClick={onAgain}>Check again</button><Copy value={window.location.href}>Copy link</Copy></p>}
+        <p className={busy ? 'is-away' : ''}><button type="button" className="quiet" disabled={busy} onClick={onAgain}>Check again</button><Copy value={window.location.href}>Copy link</Copy></p>
       </div>
       {asked.toLowerCase() !== owner.toLowerCase() && <p className="under">{asked} is <span className="address">{owner}</span></p>}
-      {sum.counted > 0 && <Figures items={[['Share', percent(sum.all ? sum.free / sum.all : 1)], ['Would stay', dollars(Math.max(0, sum.all - sum.free))], ['Deposits', positions.length], ['Stuck', stuck], ['Block', block.toLocaleString('en-GB')]]} />}
-      {failed && <p className="caution">{failed} couldn’t be checked, because the public nodes didn’t answer. Check again in a minute.</p>}
-      {cut && <p className="caution">This address holds a lot of tokens on {cut}, so some vaults may be missing. The Aave and Spark markets were still checked.</p>}
-      {missing && <p className="caution">The public token list for {missing} didn’t answer. Aave and Spark were checked straight from the chain, but vaults may be missing.</p>}
-      {left.length > 0 && <p className="caution">Not in the total: {left.join(', ')}.</p>}
-      {drawn.length > 0 && (
-        <Horizon
-          label={title()} active={active} onActive={setActive} onPick={pick}
-          blocks={drawn.map(({ p, r }) => ({ id: key(p), name: p.unit.symbol, size: usd(p, p.value), share: r.verdict === 'open' ? 1 : r.share ?? 0, waiting: r.verdict === 'waiting' }))}
-        />
+      {failed && ready && <p className="caution">{failed} couldn’t be checked, because the public nodes didn’t answer. Check again in a minute.</p>}
+      {cut && ready && <p className="caution">This address holds a lot of tokens on {cut}, so some vaults may be missing. The Aave and Spark markets were still checked.</p>}
+      {missing && ready && <p className="caution">The public token list for {missing} didn’t answer. Aave and Spark were checked straight from the chain, but vaults may be missing.</p>}
+
+      {(!ready || listed.length > 0) && (
+        <>
+          <Figures items={[
+            ['Could leave', ready && sum.counted ? dollars(sum.free) : '–'], ['Would stay', ready && sum.counted ? dollars(Math.max(0, sum.all - sum.free)) : '–'],
+            ['Share', ready && sum.counted ? percent(sum.all ? sum.free / sum.all : 1) : '–'], ['Deposits', ready ? listed.length : '–'], ['Stuck', ready ? stuck.length : '–'],
+          ]} />
+          <div className="progress" role="status">
+            <div className={busy ? '' : 'is-done'}><span className={ready ? '' : 'is-looking'} style={{ transform: `scaleX(${ready && listed.length ? tested / listed.length : 1})` }} /></div>
+            <p>{!ready ? 'Reading Ethereum and Base'
+              : busy ? `${tested} of ${listed.length} tested`
+                : out.length ? `Not in the total: ${out.join(', ')}.`
+                  : `Tested at block ${block.toLocaleString('en-GB')}. A second node agreed on ${listed.filter(({ r }) => r.confirmed).length} of ${listed.length}.`}</p>
+          </div>
+          {ready ? drawn.length > 0 && (
+            <Horizon
+              label={title()} active={active} onActive={setActive} onPick={pick}
+              blocks={drawn.map((x) => ({ id: key(x.p), name: x.p.unit.symbol, size: worth(x), share: x.r.verdict === 'open' ? 1 : x.r.share ?? 0, waiting: x.r.verdict === 'waiting' }))}
+            />
+          ) : <div className="horizon is-empty" />}
+        </>
       )}
-      {positions.length > 0 && (
-        <div className="scroll">
-          <table className="results">
-            <thead><tr><th scope="col">Deposit</th><th scope="col">Where</th><th scope="col">Network</th><th scope="col" className="n">Value</th><th scope="col" className="n">Could leave now</th><th scope="col" className="n">Would stay</th><th scope="col" className="n">Share</th><th scope="col">Why</th></tr></thead>
-            <tbody>
-              {sorted.map(({ p, r }) => {
-                const id = key(p); const isOpen = open === id; const settled = r.verdict !== 'waiting'; const answered = settled && r.verdict !== 'unknown';
-                return (
-                  <Fragment key={id}>
-                    <tr id={`row-${id}`} className={`is-${r.verdict}${active === id ? ' is-active' : ''}`} onMouseEnter={() => setActive(id)} onMouseLeave={() => setActive(null)}>
-                      <th scope="row"><button type="button" className="expand" disabled={!settled} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : id)}>{amount(p.value, p.unit)}</button></th>
-                      <td className="where">{p.title}{!p.known && <span className="note">Unrecognised</span>}</td>
-                      <td className="net" data-label="Network">{CHAINS[p.chain].name}</td>
-                      <td className="n" data-label="Value">{dollars(usd(p, p.value))}</td>
-                      <td className="n" data-label="Could leave now">{answered ? money(p, r.receive) : ''}</td>
-                      <td className="n" data-label="Would stay">{answered ? money(p, r.verdict === 'open' || r.receive > p.value ? 0n : p.value - r.receive) : ''}</td>
-                      <td className="n strong" data-label="Share">{status(r)}</td>
-                      <td className="why" data-label="Why">{reason(r)}</td>
-                    </tr>
-                    {isOpen && settled && <tr className="opened"><td colSpan="8"><Detail p={p} r={r} owner={owner} /></td></tr>}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+
+      {ready && listed.length > 0 && (
+        <div className="list">
+          <div className="filters" role="group" aria-label="Which deposits to show">
+            {[['all', 'All', order.length], ['stuck', 'Stuck', stuck.length], ['free', 'Could leave', free.length]].map(([id, name, n]) => <button key={id} type="button" aria-pressed={show === id} onClick={() => choose(id)}>{name} <span>{n}</span></button>)}
+          </div>
+          {chosen.length === 0 ? <p className="nothing">{busy ? 'None so far.' : 'None.'}</p> : (
+            <table className="results">
+              <colgroup><col style={{ width: '17%' }} /><col style={{ width: '22%' }} /><col style={{ width: '9%' }} /><col style={{ width: '10%' }} /><col style={{ width: '13%' }} /><col style={{ width: '11%' }} /><col style={{ width: '8%' }} /><col style={{ width: '10%' }} /></colgroup>
+              <thead><tr><th scope="col">Deposit</th><th scope="col">Where</th><th scope="col">Network</th><th scope="col" className="n">Value</th><th scope="col" className="n">Could leave now</th><th scope="col" className="n">Would stay</th><th scope="col" className="n">Share</th><th scope="col">Why</th></tr></thead>
+              <tbody>{shown.map(({ p, r }) => <Row key={key(p)} p={p} r={r} owner={owner} isActive={active === key(p)} isOpen={open[key(p)]} onToggle={toggle} onActive={setActive} />)}</tbody>
+            </table>
+          )}
+          {!more && rest.length > 0 && <button type="button" className="quiet" onClick={() => setMore(true)}>Show the other {rest.length}, worth {dollars(rest.reduce((s, x) => s + worth(x), 0))} together</button>}
         </div>
       )}
     </section>

@@ -45,6 +45,7 @@ The tests cover these. [The probe's tests](test/probe.test.js) run on a real EVM
 ## What it doesn't do
 
 - It doesn't check Aave V4, Lido, Compound, Uniswap positions, staked receipts or other networks.
+- It tests the standard withdrawal only. When cash runs short, Morpho's app can offer [other routes out of some vaults](https://docs.morpho.org/get-started/resources/apps/vault/).
 - Each deposit is tested on its own. Two that depend on the same cash could each work, but not together.
 - An answer is true at one block. In a rush for the exit it can change within minutes.
 - Prices come from Aave's oracle, or DefiLlama for assets that Aave doesn't list.

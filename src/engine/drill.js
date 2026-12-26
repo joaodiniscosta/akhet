@@ -29,15 +29,29 @@ export function probed(position, owner, amount) {
   return { from: owner, to: owner, data: encode('leave', [to, data, position.asset]), code: PROBE, read: readProbe };
 }
 
+/** Tries every full exit in a few large requests. A batch that fails is left out, and its deposits are asked one by one. */
+export async function openings(rpc, positions, owner, block, size = 20) {
+  const found = new Map();
+  const groups = [];
+  for (let i = 0; i < positions.length; i += size) groups.push(positions.slice(i, i + size));
+  await Promise.all(groups.map(async (group) => {
+    try {
+      const { replies, node } = await rpc.call(group.map((p) => probed(p, owner, p.balance)), block);
+      group.forEach((p, i) => found.set(p, { reply: replies[i], node }));
+    } catch { /* one by one, then */ }
+  }));
+  return found;
+}
+
 /**
  * Simulates leaving with everything. If the contract refuses, looks for the most it would let go,
  * then asks a second node to confirm the answer at the same block.
  */
-export async function drill(rpc, position, owner, block) {
+export async function drill(rpc, position, owner, block, opening) {
   const total = position.balance;
   const attempt = (amount) => probed(position, owner, amount);
-  const first = await rpc.call([attempt(total)], block);
-  const full = first.replies[0];
+  const first = opening ?? await rpc.call([attempt(total)], block).then(({ replies, node }) => ({ reply: replies[0], node }));
+  const full = first.reply;
   const result = { block, checked: 1, out: 0n, share: 0, receive: 0n, confirmed: null };
 
   if (full.status === 'unknown') return { ...result, verdict: 'unknown', why: 'node' };

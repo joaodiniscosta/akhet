@@ -24,7 +24,7 @@ export function About() {
       <div className="split">
         <div>
           <h2>The larger the deposit, the more often it’s stuck</h2>
-          <p>On 25 December 2026, an early version of this simulation ran on 1,629 deposits in 201 Morpho vaults on Ethereum and Base. 208 couldn’t leave in full.</p>
+          <p>On 25 December 2026, an early version of this simulation ran on 1,629 deposits in 201 Morpho vaults on Ethereum and Base. 208 couldn’t leave in full through the standard withdrawal.</p>
           <p className="small">Vaults holding over $10,000, up to ten deposits each: the five largest, and five at random among the first sixty listed. Large deposits are over-represented.</p>
         </div>
         <table>
@@ -73,6 +73,7 @@ export function Method() {
         <div>
           <h2>What it doesn’t check</h2>
           <p>Aave V4, Lido, Compound, Uniswap positions, deposits locked in staking contracts, and other networks. It doesn’t judge whether a vault is a good place for your money.</p>
+          <p>Other ways out. When cash runs short, Morpho’s app can offer <a href="https://docs.morpho.org/get-started/resources/apps/vault/">extra routes for some vaults</a>. Akhet tests the standard withdrawal only.</p>
           <p>Each deposit is tested on its own, so two that depend on the same cash might not both get out. In a rush for the exit, an answer can change within minutes.</p>
         </div>
       </div>

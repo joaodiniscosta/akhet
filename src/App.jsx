@@ -53,6 +53,17 @@ export default function App() {
 
   const check = useCallback(async (input) => {
     const id = ++run.current;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); // puts the phone's keyboard away
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Redrawing for every answer makes the page stutter, so answers are gathered and shown four times a second.
+    const news = new Map();
+    let timer = null;
+    const show = () => {
+      clearTimeout(timer); timer = null;
+      if (!news.size) return;
+      const batch = new Map(news); news.clear();
+      mine((s) => ({ positions: s.positions.map((x) => (batch.has(x.p) ? { p: x.p, r: batch.get(x.p) } : x)) }));
+    };
     const mine = (change) => id === run.current && setState((s) => ({ ...s, ...change(s) }));
     setBusy(true);
     setState((s) => ({ ...s, error: '' }));
@@ -70,7 +81,7 @@ export default function App() {
               say({ status: 'testing', ...info });
               mine((s) => ({ positions: [...s.positions, ...list.map((p) => ({ p, r: { verdict: 'waiting' } }))] }));
             },
-            onResult: (p, r) => mine((s) => ({ positions: s.positions.map((x) => (x.p === p ? { p, r } : x)) })),
+            onResult: (p, r) => { news.set(p, r); timer ??= setTimeout(show, 250); },
           });
           say({ status: 'done' });
         } catch { say({ status: 'failed' }); }
@@ -78,6 +89,7 @@ export default function App() {
     } catch (e) {
       mine(() => ({ error: e.message }));
     } finally {
+      show();
       if (id === run.current) setBusy(false);
     }
   }, []);

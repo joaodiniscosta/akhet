@@ -1,4 +1,5 @@
 // A stand-in for the public nodes, for looking at the interface without a network: node test/server.mjs
+// MORE=100 adds small vaults, and SLOW=400 delays every answer by up to that many milliseconds.
 import http from 'node:http';
 import { OWNER as o, at, chain, revert, token } from './fake.js';
 import { CHAINS } from '../src/engine/chains.js';
@@ -23,19 +24,23 @@ C[main] = {
 C[oracle.toLowerCase()] = { getAssetPrice: (a) => BigInt(Math.round((by(a)?.price ?? 0) * 1e8)) };
 const usdc = info[0].asset; const weth = info[1].asset;
 const vault = (name, held, liquid, refuse = 'insufficient liquidity', asset = usdc, price = 10n ** 12n) => ({ ...token({ symbol: 'v', decimals: 18, balances: { [o]: held } }), name: () => name, asset: () => asset, convertToAssets: (s) => s / price, redeem: (s) => { if (s / price > liquid) revert(refuse); return s / price; } });
+const odd = at(0x1ff0000);
+C[odd] = token({ symbol: 'IAU_wstETH_LONG', decimals: 18, balances: {} });
 const V = [
+  vault('Treehouse ETH with a very long vault name indeed', 40345n * 10n ** 12n, -1n, 'NotEnoughLiquidity()', odd, 1n),
   vault('Steakhouse Prime USDC', 125000n * E18, 50123_340000n), vault('Hyperithm USDC Apex', 28550n * E18, -1n, 'NotEnoughLiquidity()'),
   vault('Gauntlet WETH Prime', 14n * E18, 10n ** 30n, '', weth, 1n), { ...vault('A vault with a queue', 900n * E18, 0n), redeem: () => 0n },
   vault('Free money vault', 9000000n * E18, -1n, 'soon'), vault('EVK Vault eUSDC-64', 3570n * E18, -1n, 'E_OperationDisabled()'),
   ...Array.from({ length: Number(process.env.MORE ?? 0) }, (_, i) => vault(`Small vault ${i + 1}`, BigInt(40 + i * 37) * E18, 10n ** 30n)),
 ];
 V.forEach((v, i) => { C[at(0x3000 + i)] = v; });
-C[factories[0].at.toLowerCase()] = { isVaultV2: (v) => ![0x3004, 0x3005].includes(Number(BigInt(v))) };
-C[factories[3].at.toLowerCase()] = { isProxy: (v) => Number(BigInt(v)) === 0x3005 };
+C[factories[0].at.toLowerCase()] = { isVaultV2: (v) => ![0x3005, 0x3006].includes(Number(BigInt(v))) };
+C[factories[3].at.toLowerCase()] = { isProxy: (v) => Number(BigInt(v)) === 0x3006 };
 const full = chain(C, { index: V.map((_, i) => at(0x3000 + i)), block: 26709000 });
 const empty = chain({}, { block: 40000000 });
 http.createServer(async (q, r) => {
   let body = ''; for await (const part of q) body += part;
+  if (process.env.SLOW) await new Promise((done) => setTimeout(done, Number(process.env.SLOW) * Math.random()));
   const url = q.headers['x-url'];
   r.end(await (await (url.includes('base') ? empty : full).fetch(url, { body })).text());
 }).listen(8999);
