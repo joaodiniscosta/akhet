@@ -52,6 +52,10 @@ describe('vaults', () => {
     expect(r.verdict).toBe('partial');
     expect(r.share).toBeCloseTo(0.0005, 4);
   });
+  it('calls an exit shut when only crumbs are left, and still has it confirmed', async () => {
+    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(40000n) });
+    expect(r).toMatchObject({ verdict: 'shut', receive: 0n, confirmed: true });
+  });
   it('says nothing gets out when the vault is empty', async () => {
     const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(-1n, { refuse: 'NotEnoughLiquidity()' }) });
     expect(r).toMatchObject({ verdict: 'shut', share: 0, out: 0n, confirmed: true, refusal: { kind: 'cash' } });

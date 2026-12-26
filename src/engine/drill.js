@@ -76,7 +76,7 @@ export async function drill(rpc, position, owner, block) {
   let confirmed = null;
   if (again) {
     const [everything, some] = again.replies;
-    confirmed = (everything.status === 'ok') === (verdict === 'open') && everything.status !== 'unknown' && (!some || some.status === 'ok') && (some ?? everything).received === receive;
+    confirmed = (everything.status === 'ok') === (verdict === 'open') && everything.status !== 'unknown' && (!some || some.status === 'ok') && (verdict === 'shut' || (some ?? everything).received === receive);
     result.checked += questions.length;
   }
   if (confirmed === false) return { ...result, verdict: 'unknown', why: 'disagree', confirmed };

@@ -5,7 +5,7 @@ import { probed } from '../src/engine/drill.js';
 import { encode, decode } from '../src/engine/abi.js';
 import { dollars, percent } from '../src/format.js';
 
-const TREASURY = '0x464C71f6c2F760DdA6093dCB91C24c39e5d6e18c'; // Aave's treasury
+const TREASURY = { 1: '0x464C71f6c2F760DdA6093dCB91C24c39e5d6e18c', 8453: '0xBA9424d650A4F5c80a0dA641254d1AcCE2A37057' }; // Aave's own
 const VAULT = '0x093272C07700d3cA5301C3Bf9B3A392624179E2F'; // a listed Morpho vault on Ethereum
 const USDC = { 1: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', 8453: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' };
 const problems = [];
@@ -17,7 +17,7 @@ for (const chain of Object.values(CHAINS)) {
   for (const node of chain.nodes) {
     try {
       const rpc = createRpc([node]);
-      const { replies: [reply] } = await rpc.call([probed({ kind: 'market', pool: chain.main, asset: USDC[chain.id], balance: 2n }, TREASURY, 1n)], await rpc.block());
+      const { replies: [reply] } = await rpc.call([probed({ kind: 'market', pool: chain.main, asset: USDC[chain.id], balance: 2n }, TREASURY[chain.id], 1n)], await rpc.block());
       answers += 1; console.log(`     ${node.url} runs the probe: ${reply.status}`);
     } catch (e) { console.log(`     ${node.url} doesn't run the probe: ${e.message}`); }
   }
@@ -27,7 +27,7 @@ for (const chain of Object.values(CHAINS)) {
   const rpc = createRpc(chain.nodes);
   const block = await rpc.block();
   const says = async (f, vault) => decode(f.ask, (await rpc.call([{ to: f.at, data: encode(f.ask, [vault]) }], block)).replies[0].data);
-  for (const f of chain.factories) must(await says(f, TREASURY).catch(() => null) === false, `${chain.name}: ${f.maker} factory ${f.at} answers ${f.ask}`);
+  for (const f of chain.factories) must(await says(f, TREASURY[chain.id]).catch(() => null) === false, `${chain.name}: ${f.maker} factory ${f.at} answers ${f.ask}`);
   if (chain.id === 1) must((await Promise.all(chain.factories.map((f) => says(f, VAULT)))).includes(true), 'a real Morpho vault is recognised');
 }
 
@@ -40,7 +40,7 @@ for (const chain of Object.values(CHAINS)) {
   const rows = new Map();
   const start = Date.now();
   let list;
-  await checkChain(chain, TREASURY, {
+  await checkChain(chain, TREASURY[chain.id], {
     onPositions: (found, info) => { list = info.list; found.forEach((p) => rows.set(p, { verdict: 'waiting' })); },
     onResult: (p, r) => rows.set(p, r),
   });
