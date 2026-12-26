@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { createRpc } from '../src/engine/rpc.js';
+import { drill } from '../src/engine/drill.js';
+import { plan } from '../src/engine/second.js';
+import { totals } from '../src/engine/totals.js';
+import { eventsOf, feed, pack, unpack } from '../history/format.mjs';
+import { OWNER, at, chain, token, vaultV2 } from './fake.js';
+
+const CASH = at(0xca); const VAULT = at(0xf2);
+const nodes = [{ url: 'http://one', batch: 20 }, { url: 'http://two', batch: 1 }];
+const M = 1_000000n;
+async function leave(settings) {
+  const { vault, ...rest } = vaultV2({ asset: CASH, held: 1000n * M, idle: 0n, ...settings });
+  const { fetch } = chain({ [CASH]: token({ balances: {} }), [VAULT]: vault, ...rest });
+  const position = { kind: 'vault', token: VAULT, asset: CASH, balance: 1000n * M, value: 1000n * M, unit: { decimals: 6, symbol: 'USDC' }, forced: true, known: true, price: 1 };
+  return { position, r: await drill(createRpc(nodes, { fetch, pause: 0 }), position, OWNER, 1000) };
+}
+
+describe('the second way out', () => {
+  it('brings everything out through a market when the vault itself is empty', async () => {
+    const { position, r } = await leave({ markets: [{ cash: 5000n * M }] });
+    expect(r).toMatchObject({ verdict: 'shut', receive: 0n, forced: { markets: 1, cost: 0n, confirmed: true } });
+    expect(r.forced.receive).toBe(1000n * M);
+    expect(totals([{ p: position, r }])).toMatchObject({ free: 0, second: 1000, all: 1000 });
+  });
+  it('takes the penalty off what arrives', async () => {
+    const { r } = await leave({ markets: [{ cash: 5000n * M }], penalty: 2n * 10n ** 16n });
+    expect(r.forced.cost).toBeGreaterThan(19n * M);
+    expect(r.forced.receive + r.forced.cost).toBeLessThanOrEqual(1000n * M);
+    expect(r.forced.receive).toBeGreaterThan(979n * M);
+  });
+  it('adds several markets together, and stops at the cash they have', async () => {
+    const { r } = await leave({ idle: 100n * M, markets: [{ cash: 200n * M }, { cash: 300n * M }] });
+    expect(r.verdict).toBe('partial');
+    expect(r.forced.markets).toBe(2);
+    expect(Number(r.forced.receive) / 1e6).toBeCloseTo(600, 0);
+  });
+  it('works around a market that refuses', async () => {
+    const { r } = await leave({ markets: [{ cash: 900n * M }, { cash: 400n * M }], broken: [0] });
+    expect(Number(r.forced.receive) / 1e6).toBeCloseTo(400, 0);
+  });
+  it('says nothing when there is no cash anywhere', async () => {
+    expect((await leave({ markets: [{ cash: 1n }] })).r.forced).toBeNull();
+  });
+  it('is not offered when withdrawals are paused', async () => {
+    expect((await leave({ markets: [{ cash: 5000n * M }], more: { redeem: () => { throw Object.assign(new Error('x'), { data: '0x9e87fac8' }); } } })).r).toMatchObject({ refusal: { kind: 'paused' }, forced: null });
+  });
+  it('uses the cheapest market first', () => {
+    const { legs } = plan([{ adapter: 'a', cash: 900n, penalty: 10n ** 16n }, { adapter: 'b', cash: 500n, penalty: 0n }], 400n, 0n);
+    expect(legs.map((l) => l.adapter)).toEqual(['b']);
+  });
+});
+
+describe('the record', () => {
+  const items = { a: { name: 'Vault <A>', chain: 1, type: 'v2' } };
+  it('packs a measurement into one character and back', () => {
+    for (let usual = 0; usual < 5; usual++) for (let either = usual; either < 5; either++) expect(unpack(pack({ usual, either }))).toEqual({ usual, either });
+    expect(unpack('.')).toBeNull();
+  });
+  it('reports an exit that closes or opens, and nothing else', () => {
+    const now = (usual, either = usual) => new Map([['a', { usual, either }]]);
+    const kinds = (was, found) => eventsOf({ a: was }, found, items, 1).map((e) => e.kind);
+    expect(kinds({ usual: 3 }, now(1, 2))).toEqual(['closed']);
+    expect(kinds({ usual: 1 }, now(2))).toEqual(['opened']);
+    expect(kinds({ usual: 4 }, now(2))).toEqual([]);
+    expect(kinds(null, now(0))).toEqual([]);
+    expect(eventsOf({ a: { usual: 3 } }, now(0, 3), items, 1)[0].text).toContain('forced exit still works');
+  });
+  it('writes a feed that a stranger’s vault name can’t break', () => {
+    const text = feed('t', 'feed.xml', eventsOf({ a: { usual: 3 } }, new Map([['a', { usual: 0, either: 0 }]]), items, 1), 1);
+    expect(text).toContain('Vault &lt;A&gt; on Ethereum');
+    expect(text).not.toContain('<A>');
+  });
+});

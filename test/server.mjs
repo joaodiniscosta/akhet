@@ -1,7 +1,8 @@
 // A stand-in for the public nodes, for looking at the interface without a network: node test/server.mjs
 // MORE=100 adds small vaults, and SLOW=400 delays every answer by up to that many milliseconds.
 import http from 'node:http';
-import { OWNER as o, at, chain, revert, token } from './fake.js';
+import { OWNER as o, at, chain, revert, token, vaultV2 } from './fake.js';
+import { pack } from '../history/format.mjs';
 import { CHAINS } from '../src/engine/chains.js';
 
 const E18 = 10n ** 18n;
@@ -36,11 +37,26 @@ const V = [
 V.forEach((v, i) => { C[at(0x3000 + i)] = v; });
 C[factories[0].at.toLowerCase()] = { isVaultV2: (v) => ![0x3005, 0x3006].includes(Number(BigInt(v))) };
 C[factories[3].at.toLowerCase()] = { isProxy: (v) => Number(BigInt(v)) === 0x3006 };
-const full = chain(C, { index: V.map((_, i) => at(0x3000 + i)), block: 26709000 });
+// One vault with nothing free, and a second way out through its markets.
+const { vault: forced, ...parts } = vaultV2({ asset: usdc, held: 40000_000000n, idle: 0n, penalty: 5n * 10n ** 15n, markets: [{ cash: 21000_000000n }, { cash: 9000_000000n }] });
+Object.assign(C, parts, { [at(0x4000)]: { ...forced, name: () => 'Api3 dCOMP USDC' } });
+
+// A made-up record: mostly open, some closed now and then, one shut for good.
+const names = ['Steakhouse Prime USDC', 'Hyperithm USDC Apex', 'Gauntlet WETH Prime', 'Api3 dCOMP USDC', 'RockawayX f(x) Protocol Ecosystem USDC', 'USDC', 'WETH', 'Clearstar USDC Core'];
+const times = Array.from({ length: 96 }, (_, i) => Math.floor(Date.now() / 1000) - (i < 90 ? (90 - i) * 86400 : (95 - i) * 3600)).sort((a, b) => a - b);
+const items = Object.fromEntries(names.flatMap((name, i) => [1, 8453].map((id, k) => {
+  const key = `${id === 1 ? 'ethereum' : 'base'}:${i < 4 && !k ? at([0x3001, 0x3002, 0x3003, 0x4000][i]) : at(0x9000 + i * 2 + k)}`;
+  const log = times.map((_, t) => { const bad = (t * 7 + i * 13 + k * 5) % 23 < i - 1 || (i === 1 && t > 60); const usual = bad ? i % 2 : 3 - (i % 2 && t % 9 === 0); return i === 7 && t < 40 ? '.' : pack({ usual, either: bad && i !== 4 ? 3 : usual }); }).join('');
+  return [key, { chain: id, at: key.split(':')[1], name, type: i === 5 || i === 6 ? 'market' : 'v2', all: 4e6 * (i + 1) ** 2, of: 3, log }];
+})));
+const events = [{ time: times.at(-2), key: Object.keys(items)[2], kind: 'closed', text: 'Hyperithm USDC Apex on Ethereum: a $100,000 withdrawal no longer works. Not even $10,000 can leave the usual way. Morpho’s forced exit still works, for a penalty.' }];
+const full = chain(C, { index: [...V.map((_, i) => at(0x3000 + i)), at(0x4000)], block: 26709000 });
 const empty = chain({}, { block: 40000000 });
 http.createServer(async (q, r) => {
   let body = ''; for await (const part of q) body += part;
   if (process.env.SLOW) await new Promise((done) => setTimeout(done, Number(process.env.SLOW) * Math.random()));
   const url = q.headers['x-url'];
+  if (url.endsWith('history.json')) { r.end(JSON.stringify({ times, items })); return; }
+  if (url.endsWith('events.json')) { r.end(JSON.stringify(events)); return; }
   r.end(await (await (url.includes('base') ? empty : full).fetch(url, { body })).text());
 }).listen(8999);

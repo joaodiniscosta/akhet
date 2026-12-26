@@ -1,12 +1,10 @@
-import { keccak256, toBytes } from 'viem';
-import { decode, encode } from './abi.js';
-import { PROBE } from './probe-code.js';
+import { encode } from './abi.js';
+import { probedCall } from './probe.js';
 import { readRefusal } from './reasons.js';
+import { secondExit } from './second.js';
 
 const ALL = 2n ** 256n - 1n;
 const PARTS = 16n;
-const MARK = keccak256(toBytes('akhet.probe.v1'));
-const OUTCOMES = { 0: 'revert', 1: 'ok', 2: 'unknown' };
 
 /** The exact call the person would send, with the person as sender. Simulated, never signed or sent. */
 export function exitCall(position, owner, amount) {
@@ -14,19 +12,10 @@ export function exitCall(position, owner, amount) {
   return { from: owner, to: position.pool, data: encode('withdraw', [position.asset, amount === position.balance ? ALL : amount, owner]) };
 }
 
-/** Turns the probe's report into a reply. Null means the node didn't run the probe, so its answer is worthless. */
-export function readProbe(reply) {
-  if (reply.status === 'unknown') return reply;
-  const report = reply.status === 'ok' ? decode('leave', reply.data) : undefined;
-  if (!report || report[0] !== MARK) return null;
-  const [, outcome, received, said] = report;
-  return { status: OUTCOMES[outcome] ?? 'unknown', received, data: said };
-}
-
 /** The same exit, run by the probe from the depositor's own address, so the money that arrives can be counted. */
 export function probed(position, owner, amount) {
   const { to, data } = exitCall(position, owner, amount);
-  return { from: owner, to: owner, data: encode('leave', [to, data, position.asset]), code: PROBE, read: readProbe };
+  return probedCall(to, data, position.asset, owner);
 }
 
 /** Tries every full exit in a few large requests. A batch that fails is left out, and its deposits are asked one by one. */
@@ -99,5 +88,13 @@ export async function drill(rpc, position, owner, block, opening) {
   if (refusal && position.kind === 'market' && refusal.kind !== 'debt' && refusal.kind !== 'paused' && position.cash !== undefined && position.cash < total) refusal.kind = 'cash';
   if (refusal && verdict === 'partial' && ['silent', 'other', 'shortfall'].includes(refusal.kind)) refusal.kind = 'cash';
 
-  return { ...result, verdict, share: verdict === 'shut' ? 0 : share, out: best, receive: verdict === 'shut' ? 0n : receive, confirmed, refusal };
+  const got = verdict === 'shut' ? 0n : receive;
+  let forced = null;
+  if (position.forced && verdict !== 'open' && !['paused', 'gate'].includes(refusal?.kind)) {
+    // A second way out is worth showing only if it adds something. If it can't be checked, the first answer still stands.
+    forced = await secondExit(rpc, position, owner, block, got).catch(() => null);
+    if (forced && forced.receive - got < position.value / 1000n) forced = null;
+    result.checked += forced?.checked ?? 0;
+  }
+  return { ...result, verdict, share: verdict === 'shut' ? 0 : share, out: best, receive: got, confirmed, refusal, forced };
 }

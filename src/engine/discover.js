@@ -97,7 +97,7 @@ export async function positionsOf(rpc, chain, address, tokens, block, reserves =
   const asked = await inGroups(rpc, vaults.flatMap((p) => chain.factories.map((f) => ({ to: f.at, data: encode(f.ask, [p.token]) }))), block);
   vaults.forEach((p, i) => {
     const maker = chain.factories.find((f, k) => decode(f.ask, asked[i * chain.factories.length + k]) === true);
-    Object.assign(p, { known: Boolean(maker), maker: maker?.maker ?? null });
+    Object.assign(p, { known: Boolean(maker), maker: maker?.maker ?? null, forced: maker?.ask === 'isVaultV2' });
   });
 
   const details = await inGroups(rpc, candidates.flatMap((p) => [

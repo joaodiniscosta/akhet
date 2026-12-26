@@ -24,7 +24,7 @@ export function About() {
       <div className="split">
         <div>
           <h2>The larger the deposit, the more often it’s stuck</h2>
-          <p>On 25 December 2026, an early version of this simulation ran on 1,629 deposits in 201 Morpho vaults on Ethereum and Base. 208 couldn’t leave in full through the standard withdrawal.</p>
+          <p>On 25 December 2026, an early version of this simulation ran on 1,629 deposits in 201 Morpho vaults on Ethereum and Base. 208 couldn’t leave in full by the usual way. It didn’t try the second way out, which Akhet does now.</p>
           <p className="small">Vaults holding over $10,000, up to ten deposits each: the five largest, and five at random among the first sixty listed. Large deposits are over-represented.</p>
         </div>
         <table>
@@ -35,7 +35,7 @@ export function About() {
       <div className="split">
         <div>
           <h2>Who sees the address</h2>
-          <p>Akhet has no server and keeps nothing. Your browser asks Blockscout and public nodes run by PublicNode, dRPC, 1RPC and Base, so they can see the address you check. DefiLlama sees only which assets need a price.</p>
+          <p>Akhet has no server. If you press Watch, the last answers are saved in your browser and nowhere else. Your browser asks Blockscout and public nodes run by PublicNode, dRPC, 1RPC and Base, so they can see the address you check. DefiLlama sees only which assets need a price, and GitHub serves the public record.</p>
         </div>
         <div>
           <h2>The name</h2>
@@ -66,6 +66,17 @@ export function Method() {
       </div>
       <div className="split">
         <div>
+          <h2>The second way out</h2>
+          <p>When a vault has no cash, its depositors aren’t always stuck. Morpho’s newer vaults let anyone <a href="https://docs.morpho.org/developers/earn/tutorials/force-deallocate/">pull cash back from the markets</a> the vault lent to, for a penalty of up to 2%.</p>
+          <p>Akhet reads those markets, plans the cheapest way through them, and simulates it like any other exit. It’s shown in grey, with its cost, and never mixed with what leaves the usual way.</p>
+        </div>
+        <div>
+          <h2>How the history is measured</h2>
+          <p>About once an hour, a pretend depositor tries to leave each vault with $10,000, $100,000, $1 million and $10 million. A node is told, for one simulated call, that the pretend address owns that many shares. No real wallet is looked at.</p>
+        </div>
+      </div>
+      <div className="split">
+        <div>
           <h2>What the total leaves out</h2>
           <p>Anyone can write a contract that claims to hold a million dollars. Stuck money counts only if Morpho, Euler, Aave or Spark confirm the contract is theirs. Money that arrives in the simulation always counts.</p>
           <p>Deposits without a dollar price, or without a clear answer, are listed but not added.</p>
@@ -73,7 +84,6 @@ export function Method() {
         <div>
           <h2>What it doesn’t check</h2>
           <p>Aave V4, Lido, Compound, Uniswap positions, deposits locked in staking contracts, and other networks. It doesn’t judge whether a vault is a good place for your money.</p>
-          <p>Other ways out. When cash runs short, Morpho’s app can offer <a href="https://docs.morpho.org/get-started/resources/apps/vault/">extra routes for some vaults</a>. Akhet tests the standard withdrawal only.</p>
           <p>Each deposit is tested on its own, so two that depend on the same cash might not both get out. In a rush for the exit, an answer can change within minutes.</p>
         </div>
       </div>

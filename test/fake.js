@@ -1,7 +1,8 @@
 // A tiny chain in memory: enough of the EVM's behaviour to test the drill without a network.
-import { keccak256, toBytes, encodeAbiParameters, encodeErrorResult, encodeFunctionResult, parseAbi, toFunctionSelector, decodeFunctionData } from 'viem';
+import { keccak256, toBytes, encodeAbiParameters, parseAbiParameters, encodeErrorResult, encodeFunctionResult, parseAbi, toFunctionSelector, decodeFunctionData } from 'viem';
 import { abi } from '../src/engine/abi.js';
 import { MULTICALL } from '../src/engine/chains.js';
+import { MORPHO, second } from '../src/engine/second.js';
 
 const MARK = keccak256(toBytes('akhet.probe.v1'));
 export const OWNER = '0x1111111111111111111111111111111111111111';
@@ -17,6 +18,8 @@ export function token({ symbol = 'USDC', decimals = 6, balances = {}, ...more } 
 export function chain(contracts, { index = [], block = 1000, prices = {} } = {}) {
   const run = ({ to, data, from }) => {
     const c = contracts[to.toLowerCase()];
+    const special = c?.raw?.(data, from);
+    if (special !== undefined) return special;
     const { functionName, args = [] } = decodeFunctionData({ abi, data });
     if (to.toLowerCase() === MULTICALL.toLowerCase()) {
       const results = args[0].map((q) => {
@@ -58,3 +61,51 @@ export function chain(contracts, { index = [], block = 1000, prices = {} } = {})
 }
 
 export const str = (s) => `raw:${encodeAbiParameters([{ type: 'string' }], [s])}`;
+
+/**
+ * A small Morpho Vault V2: idle cash, and one adapter that lent the rest to a few markets, each with its own free cash.
+ * Every simulated call starts again from the same state, as on a real node.
+ */
+export function vaultV2({ asset, held, idle, penalty = 0n, markets, broken = [], more = {} }) {
+  const ADAPTER = at(0xada);
+  const params = markets.map((_, i) => [asset, at(0xc0 + i), at(0xd0), at(0xe0), BigInt(i)]);
+  const ids = params.map((p) => keccak256(encodeAbiParameters(parseAbiParameters('address, address, address, address, uint256'), p)));
+  const give = (functionName, result) => encodeFunctionResult({ abi: second, functionName, result });
+  const answer = (table) => (data, from) => {
+    let call; try { call = decodeFunctionData({ abi: second, data }); } catch { return undefined; }
+    const f = table[call.functionName];
+    if (!f) return undefined;
+    const result = f(...(call.args ?? []), from);
+    return call.functionName === 'multicall' ? result : give(call.functionName, result);
+  };
+  const VAULT = {
+    ...token({ symbol: 'v', decimals: 6, balances: { [OWNER]: held } }), name: () => 'Forced vault', asset: () => asset, convertToAssets: (s) => s,
+    redeem: (s) => { if (s > idle) revert('NotEnoughLiquidity()'); return s; }, ...more,
+    raw: answer({
+      adaptersLength: () => 1n, adapters: () => ADAPTER, liquidityAdapter: () => at(0), liquidityData: () => '0x', forceDeallocatePenalty: () => penalty,
+      multicall: (calls) => {
+        let cash = idle; let shares = held; let paid = 0n; const left = markets.map((m) => m.cash);
+        for (const data of calls) {
+          const { functionName, args } = decodeFunctionData({ abi: second, data });
+          if (functionName === 'forceDeallocate') {
+            const i = ids.indexOf(keccak256(args[1]));
+            if (args[0].toLowerCase() !== ADAPTER || i < 0 || broken.includes(i) || args[2] > left[i]) revert('');
+            left[i] -= args[2]; cash += args[2];
+            shares -= (args[2] * penalty + 10n ** 18n - 1n) / 10n ** 18n;
+          } else { if (args[0] > cash || args[0] > shares) revert('NotEnoughLiquidity()'); cash -= args[0]; shares -= args[0]; paid += args[0]; }
+          if (shares < 0n) revert('');
+        }
+        return `0x${paid.toString(16).padStart(64, '0')}`;
+      },
+    }),
+  };
+  return {
+    [ADAPTER]: { raw: answer({ marketIdsLength: () => BigInt(ids.length), marketIds: (i) => ids[Number(i)] }) },
+    [MORPHO.toLowerCase()]: { raw: answer({
+      idToMarketParams: (id) => params[ids.indexOf(id)],
+      position: () => [10n ** 24n, 0n, 0n], // the vault lent far more than what's free
+      market: (id) => { const m = markets[ids.indexOf(id)]; return [m.cash + 10n ** 15n + 1n, 10n ** 21n, 10n ** 15n, 1n, 1n, 0n]; },
+    }) },
+    vault: VAULT,
+  };
+}

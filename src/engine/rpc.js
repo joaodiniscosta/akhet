@@ -17,7 +17,14 @@ export function readReply(reply) {
   return null;
 }
 
-export function createRpc(nodes, { fetch: fetcher = (...a) => fetch(...a), timeout = 15000, pause = 350 } = {}) {
+/** What the node should pretend for this one call: code at the caller's address, or values in a contract's storage. */
+function overrides({ to, code, state = {} }) {
+  const out = Object.fromEntries(Object.entries(state).map(([address, stateDiff]) => [address, { stateDiff }]));
+  if (code) out[to] = { ...out[to], code };
+  return out;
+}
+
+export function createRpc(nodes, { fetch: fetcher = (...a) => fetch(...a), timeout = 15000, pause = 350, tries = 3, lanes = 4, loose = false } = {}) {
   async function post(node, requests) {
     const body = requests.map((r, id) => ({ jsonrpc: '2.0', id, ...r }));
     const response = await fetcher(node.url, {
@@ -41,22 +48,23 @@ export function createRpc(nodes, { fetch: fetcher = (...a) => fetch(...a), timeo
         try {
           const replies = await post(node, part.map((c) => ({
             method: 'eth_call',
-            params: [{ to: c.to, data: c.data, ...(c.from && { from: c.from }) }, block, ...(c.code ? [{ [c.to]: { code: c.code } }] : [])],
+            params: [{ to: c.to, data: c.data, ...(c.from && { from: c.from }) }, block, ...(c.code || c.state ? [overrides(c)] : [])],
           })));
           const read = replies.map((reply, i) => {
             const plain = readReply(reply);
             return plain && part[i].read ? part[i].read(plain) : plain;
           });
-          if (read.includes(null)) throw new Error('Node error');
-          return read;
+          // A long survey can't stop for one call that a node keeps refusing: `loose` marks it unknown and goes on.
+          if (read.includes(null) && !(loose && attempt >= tries - 1)) throw new Error('Node error');
+          return read.map((r) => r ?? { status: 'unknown', message: 'The node refused this call' });
         } catch (e) {
-          if (attempt >= 2) throw e;
-          await new Promise((r) => setTimeout(r, pause * (attempt + 1)));
+          if (attempt >= tries - 1) throw e;
+          await new Promise((r) => setTimeout(r, pause * 2 ** attempt)); // free nodes ask to be called less often
         }
       }
     };
     const out = [];
-    for (let i = 0; i < parts.length; i += 4) out.push(...(await Promise.all(parts.slice(i, i + 4).map(run))).flat());
+    for (let i = 0; i < parts.length; i += lanes) out.push(...(await Promise.all(parts.slice(i, i + lanes).map(run))).flat());
     return out;
   }
 

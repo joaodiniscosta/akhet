@@ -3,6 +3,9 @@ import { CHAINS, checkChain, marketBoard, totals } from '../src/engine/index.js'
 import { createRpc } from '../src/engine/rpc.js';
 import { probed } from '../src/engine/drill.js';
 import { encode, decode } from '../src/engine/abi.js';
+import { NOBODY, ladder, slotOf } from '../src/engine/pretend.js';
+import { secondExit } from '../src/engine/second.js';
+import { listed } from '../history/measure.mjs';
 import { dollars, percent } from '../src/format.js';
 
 const TREASURY = { 1: '0x464C71f6c2F760DdA6093dCB91C24c39e5d6e18c', 8453: '0xBA9424d650A4F5c80a0dA641254d1AcCE2A37057' }; // Aave's own
@@ -52,5 +55,18 @@ for (const chain of Object.values(CHAINS)) {
   for (const { p, r } of all.filter(({ r: { verdict } }) => verdict !== 'open').slice(0, 14)) console.log(`       ${r.verdict} ${dollars(sum && p.price ? (Number(p.value) / 10 ** p.unit.decimals) * p.price : null)} ${p.unit.symbol} in ${p.title} (${p.maker ?? 'unrecognised'}) ${r.refusal?.kind ?? r.why ?? ''}`);
   must(all.length > 0 && by('open') > 0, `${chain.name}: finds deposits and at least one open exit`);
   must(by('unknown') <= all.length * 0.1, `${chain.name}: gets an answer for nine in ten`);
+}
+// The second way out, tried with a pretend depositor on the first vaults of the list, as if they had no cash at all.
+{
+  const chain = CHAINS[8453]; const rpc = createRpc(chain.nodes); const block = await rpc.block();
+  let worked = 0; let tried = 0;
+  for (const v of (await listed()).filter((x) => x.chain === chain.id && x.type === 'v2').slice(0, 12)) {
+    const slots = new Map([[v.at, await slotOf(rpc, v.at, block, [12])]]);
+    const [rung] = await ladder(rpc, [{ ...v, kind: 'vault', decimals: 6, price: 1000, all: 10_000 }], slots, block); // ten whole tokens, or dust
+    if (!rung) continue;
+    tried += 1;
+    if (await secondExit(rpc, { token: v.at, asset: v.asset, value: rung.assets, state: rung.state }, NOBODY, block, 0n)) worked += 1;
+  }
+  must(worked > 0, `the second way out works in ${worked} of ${tried} vaults`);
 }
 if (problems.length) { console.error(`\n${problems.length} problem(s):\n${problems.join('\n')}`); process.exit(1); }

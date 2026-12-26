@@ -1,0 +1,42 @@
+// How the record is written. One character per measurement: the largest size that left the usual way, and by either way.
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
+export const pack = ({ usual, either }) => DIGITS[usual * 5 + either];
+export function unpack(char) {
+  const n = DIGITS.indexOf(char ?? '.');
+  return n < 0 ? null : { usual: Math.floor(n / 5), either: n % 5 };
+}
+/** The last answer for an exit. One that a node didn't answer lately keeps the answer before, for up to a day of hourly runs. */
+export const latest = (log) => unpack(log.slice(-24).replace(/\.+$/, '').at(-1));
+
+export const NAMES = ['under $10,000', '$10,000', '$100,000', '$1 million', '$10 million'];
+const KEY = 2; // alerts are about the $100,000 exit
+
+const where = (item) => (item.type === 'market' ? `${item.name} in Aave V3` : item.name) + (item.chain === 1 ? ' on Ethereum' : ' on Base');
+
+/** Exits of $100,000 that stopped working, or work again, since the last measurement. */
+export function eventsOf(before, found, items, time) {
+  const out = [];
+  for (const [key, now] of found) {
+    const was = before[key];
+    if (!was || !items[key] || (was.usual >= KEY) === (now.usual >= KEY)) continue;
+    const kind = now.usual >= KEY ? 'opened' : 'closed';
+    const text = kind === 'opened' ? `${where(items[key])}: a $100,000 withdrawal works again.`
+      : `${where(items[key])}: a $100,000 withdrawal no longer works. ${now.usual ? `The largest that does is ${NAMES[now.usual]}.` : 'Not even $10,000 can leave the usual way.'}${now.either >= KEY ? ' Morpho’s forced exit still works, for a penalty.' : ''}`;
+    out.push({ time, key, kind, text });
+  }
+  return out;
+}
+
+const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+const APP = 'https://joaodiniscosta.github.io/portfolio/akhet/#history';
+const RAW = 'https://raw.githubusercontent.com/joaodiniscosta/akhet/data/';
+
+export function feed(title, name, events, time) {
+  const iso = (t) => new Date(t * 1000).toISOString();
+  return `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<title>${xml(title)}</title><id>${RAW}${name}</id><link rel="self" href="${RAW}${name}"/><link href="${APP}"/><updated>${iso(events[0]?.time ?? time)}</updated><author><name>Akhet</name></author>
+${events.map((e) => `<entry><title>${xml(e.text)}</title><id>urn:akhet:${e.key}:${e.time}</id><updated>${iso(e.time)}</updated><link href="${APP}"/><content>${xml(e.text)}</content></entry>`).join('\n')}
+</feed>
+`;
+}
