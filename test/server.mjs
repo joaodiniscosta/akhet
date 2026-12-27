@@ -1,9 +1,11 @@
-// A stand-in for the public nodes, for looking at the interface without a network: node test/server.mjs
+// A stand-in for the public nodes, the index and the record. The browser tests ask it directly. To look at the
+// interface without a network: node test/server.mjs, which answers on port 8999 for the address in the x-url header.
 // MORE=100 adds small vaults, and SLOW=400 delays every answer by up to that many milliseconds.
 import http from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { OWNER as o, at, chain, revert, token, vaultV2 } from './fake.js';
 import { pack } from '../history/format.mjs';
-import { CHAINS } from '../src/engine/chains.js';
+import { CHAINS } from '../src/engine/chains.ts';
 
 const E18 = 10n ** 18n;
 const { main, oracle, factories } = CHAINS[1];
@@ -152,20 +154,21 @@ const events = [
 ];
 const full = chain(C, { index: [...V.map((_, i) => at(0x3000 + i)), at(0x4000)], block: 26709000 });
 const empty = chain({}, { block: 40000000 });
-http
-  .createServer(async (q, r) => {
-    let body = '';
-    for await (const part of q) body += part;
-    if (process.env.SLOW) await new Promise((done) => setTimeout(done, Number(process.env.SLOW) * Math.random()));
-    const url = q.headers['x-url'];
-    if (url.endsWith('history.json')) {
-      r.end(JSON.stringify({ times, items }));
-      return;
-    }
-    if (url.endsWith('events.json')) {
-      r.end(JSON.stringify(events));
-      return;
-    }
-    r.end(await (await (url.includes('base') ? empty : full).fetch(url, { body })).text());
-  })
-  .listen(8999);
+/** What the network would answer to one request. */
+export async function answer(url, body) {
+  if (process.env.SLOW) await new Promise((done) => setTimeout(done, Number(process.env.SLOW) * Math.random()));
+  if (url.endsWith('history.json')) return JSON.stringify({ times, items });
+  if (url.endsWith('events.json')) return JSON.stringify(events);
+  const network = url.includes('base') ? empty : full;
+  return (await network.fetch(url, { body })).text();
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  http
+    .createServer(async (request, response) => {
+      let body = '';
+      for await (const part of request) body += part;
+      response.end(await answer(request.headers['x-url'], body));
+    })
+    .listen(8999);
+}
