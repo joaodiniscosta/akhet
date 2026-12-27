@@ -1,6 +1,7 @@
 import { decodeErrorResult, parseAbi, toFunctionSelector } from 'viem';
+import type { Hex, Refusal, RefusalKind } from './types.ts';
 
-const KNOWN = {
+const KNOWN: Partial<Record<RefusalKind, string[]>> = {
   cash: ['NotEnoughLiquidity()', 'InsufficientLiquidity()', 'TransferReverted()', 'E_InsufficientCash()'],
   debt: ['HealthFactorLowerThanLiquidationThreshold()', 'LtvValidationFailed()', 'E_AccountLiquidity()'],
   paused: ['ReservePaused()', 'EnforcedPause()', 'Paused()', 'E_OperationDisabled()'],
@@ -11,20 +12,20 @@ const KNOWN = {
     'ERC4626ExceededMaxWithdraw(address,uint256,uint256)',
   ],
 };
-const BY_SELECTOR = new Map(
+const BY_SELECTOR = new Map<string, Readonly<Refusal>>(
   Object.entries(KNOWN).flatMap(([kind, list]) =>
-    list.map((sig) => [toFunctionSelector(sig), { kind, said: sig.split('(')[0] }]),
+    list.map((sig) => [toFunctionSelector(sig), { kind: kind as RefusalKind, said: sig.split('(')[0] }] as const),
   ),
 );
 // Older Aave markets answer with a number.
-const AAVE = { 27: 'paused', 29: 'paused', 35: 'debt', 57: 'debt' };
+const AAVE: Record<string, RefusalKind> = { 27: 'paused', 29: 'paused', 35: 'debt', 57: 'debt' };
 const plain = parseAbi(['error Error(string)', 'error Panic(uint256)']);
 
 /** Reads the contract's own refusal. `said` is quoted to the person; `kind` picks the explanation. */
-export function readRefusal(data) {
+export function readRefusal(data: Hex | undefined): Refusal {
   if (!data || data.length < 10) return { kind: 'silent', said: '' };
   const known = BY_SELECTOR.get(data.slice(0, 10).toLowerCase());
-  if (known) return known;
+  if (known) return { ...known }; // a copy: whoever asked may change it
   try {
     const { errorName, args } = decodeErrorResult({ abi: plain, data });
     if (errorName === 'Panic') return { kind: Number(args[0]) === 0x11 ? 'shortfall' : 'silent', said: '' };

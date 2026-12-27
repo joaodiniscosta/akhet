@@ -1,11 +1,25 @@
-import { MULTICALL } from './chains.js';
-import { decode, encode } from './abi.js';
+import { decode, encode, lower } from './abi.ts';
+import { MULTICALL } from './chains.ts';
+import type {
+  Address,
+  Chain,
+  Factory,
+  Hex,
+  MarketPosition,
+  Options,
+  Position,
+  Read,
+  Reserve,
+  Rpc,
+  VaultPosition,
+} from './types.ts';
 
-const QUESTIONS = ['decimals', 'symbol', 'name', 'asset', 'UNDERLYING_ASSET_ADDRESS', 'POOL'];
+const QUESTIONS = ['decimals', 'symbol', 'name', 'asset', 'UNDERLYING_ASSET_ADDRESS', 'POOL'] as const;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+const isAddress = (at: unknown): at is Address => typeof at === 'string' && ADDRESS.test(at);
 
 /** Token names come from strangers' contracts: keep them short, plain, and free of links. */
-export function tidy(text, max = 48) {
+export function tidy(text: unknown, max = 48): string {
   if (typeof text !== 'string') return '';
   const plain = text
     .replace(/[\p{C}\u2028\u2029]/gu, '')
@@ -15,25 +29,37 @@ export function tidy(text, max = 48) {
   return plain.length > max ? `${plain.slice(0, max - 1)}…` : plain;
 }
 
+/** Whether the index gave the whole list of tokens, part of it, or nothing. */
+export type ListState = 'whole' | 'cut' | 'missing';
+
+interface TokenPage {
+  items?: { token?: { address_hash?: string; address?: string; reputation?: string } }[];
+  next_page_params?: Record<string, string> | null;
+}
+
 /** The tokens an address holds, from a public index. Only a list of candidates: balances are read again on-chain. */
-export async function tokensOf(chain, address, { fetch: fetcher = (...a) => fetch(...a), pages = 5 } = {}) {
-  const found = new Set();
+export async function tokensOf(
+  chain: Chain,
+  address: Address,
+  { fetch: fetcher = (...a) => fetch(...a), pages = 5 }: Options = {},
+): Promise<{ tokens: Address[]; list: ListState }> {
+  const found = new Set<Address>();
   let next = '';
   for (let page = 0; page < pages; page++) {
-    let json;
+    let json: TokenPage;
     try {
       const response = await fetcher(`${chain.index}/api/v2/addresses/${address}/tokens?type=ERC-20${next}`, {
         signal: AbortSignal.timeout(15000),
       });
       if (response.status === 404) break; // an address this chain has never seen
       if (!response.ok) throw new Error(`Index answered ${response.status}`);
-      json = await response.json();
+      json = (await response.json()) as TokenPage;
     } catch {
       return { tokens: [...found], list: found.size ? 'cut' : 'missing' }; // wallets full of spam can be too much for the index
     }
     for (const { token } of json.items ?? []) {
       const at = token?.address_hash ?? token?.address;
-      if (ADDRESS.test(at ?? '') && token.reputation !== 'scam') found.add(at.toLowerCase());
+      if (isAddress(at) && token?.reputation !== 'scam') found.add(lower(at));
     }
     if (!json.next_page_params) return { tokens: [...found], list: 'whole' };
     next = `&${new URLSearchParams(json.next_page_params)}`;
@@ -43,7 +69,7 @@ export async function tokensOf(chain, address, { fetch: fetcher = (...a) => fetc
 }
 
 /** Every asset and receipt token of the given markets, read from the chain, so these never depend on the index. */
-export async function reservesOf(rpc, pools, block) {
+export async function reservesOf(rpc: Rpc, pools: Address[], block: number): Promise<Reserve[]> {
   const lists = await inGroups(
     rpc,
     pools.map((to) => ({ to, data: encode('getReservesList') })),
@@ -57,7 +83,7 @@ export async function reservesOf(rpc, pools, block) {
     listed.map(({ pool, asset }) => ({ to: pool, data: encode('getReserveData', [asset]) })),
     block,
   );
-  return answers.flatMap((answer, i) => {
+  return answers.flatMap((answer, i): Reserve[] => {
     const words = decode('getReserveData', answer);
     if (!words) return [];
     // Version 3 keeps a small reserve number in word 7 and the receipt in word 8. Version 2 has the receipt in word 7.
@@ -69,7 +95,7 @@ export async function reservesOf(rpc, pools, block) {
 }
 
 /** Many reads in one call. A hostile token can burn all the gas, so a failed group is split until it is alone. */
-export async function readMany(rpc, reads, block) {
+export async function readMany(rpc: Rpc, reads: Read[], block: number): Promise<(Hex | undefined)[]> {
   if (!reads.length) return [];
   const data = encode('aggregate3', [reads.map((r) => ({ target: r.to, allowFailure: true, callData: r.data }))]);
   const {
@@ -82,14 +108,28 @@ export async function readMany(rpc, reads, block) {
   return [...(await readMany(rpc, reads.slice(0, half), block)), ...(await readMany(rpc, reads.slice(half), block))];
 }
 
-export async function inGroups(rpc, reads, block, size = 120) {
-  const groups = [];
+/** Answers in the order of the questions. Undefined where the contract had none. */
+export async function inGroups(rpc: Rpc, reads: Read[], block: number, size = 120): Promise<(Hex | undefined)[]> {
+  const groups: Read[][] = [];
   for (let i = 0; i < reads.length; i += size) groups.push(reads.slice(i, i + size));
   return (await Promise.all(groups.map((g) => readMany(rpc, g, block)))).flat();
 }
 
+/** A position before anybody has looked up a price. */
+export type Unpriced<P extends Position = Position> = P extends Position ? Omit<P, 'price'> : never;
+type Candidate =
+  | Omit<MarketPosition, 'price' | 'unit' | 'cash'>
+  | Omit<VaultPosition, 'price' | 'unit' | 'value' | 'known' | 'maker' | 'forced'>;
+
 /** Works out which tokens are deposits: shares in a standard vault, or receipts from an Aave-style market. */
-export async function positionsOf(rpc, chain, address, tokens, block, reserves = []) {
+export async function positionsOf(
+  rpc: Rpc,
+  chain: Chain,
+  address: Address,
+  tokens: Address[],
+  block: number,
+  reserves: Reserve[] = [],
+): Promise<Unpriced[]> {
   const receipts = new Set(reserves.map((r) => r.receipt));
   const listed = new Set(reserves.map((r) => r.pool));
   const balances = await inGroups(
@@ -106,39 +146,45 @@ export async function positionsOf(rpc, chain, address, tokens, block, reserves =
     held.flatMap((t) => QUESTIONS.map((q) => ({ to: t.token, data: encode(q) }))),
     block,
   );
-  const candidates = held
-    .map((t, i) => {
-      const said = Object.fromEntries(QUESTIONS.map((q, k) => [q, decode(q, answers[i * QUESTIONS.length + k])]));
-      const base = {
-        chain: chain.id,
-        token: t.token,
-        balance: t.balance,
-        decimals: said.decimals ?? 18,
-        name: tidy(said.name),
-        symbol: tidy(said.symbol, 16),
-      };
-      if (ADDRESS.test(said.POOL ?? '') && ADDRESS.test(said.UNDERLYING_ASSET_ADDRESS ?? '')) {
-        const market = chain.pools[said.POOL.toLowerCase()];
-        // A fake receipt can claim to belong to Aave. Aave's own list says which ones do.
-        const real = receipts.has(t.token);
-        if (listed.has(said.POOL.toLowerCase()) && !real) return null;
-        return {
+  const candidates = held.flatMap(({ token, balance }, i): Candidate[] => {
+    const [decimals, symbol, name, asset, underlying, pool] = answers.slice(i * QUESTIONS.length);
+    const said = {
+      name: tidy(decode('name', name)),
+      asset: decode('asset', asset),
+      underlying: decode('UNDERLYING_ASSET_ADDRESS', underlying),
+      pool: decode('POOL', pool),
+    };
+    const base = {
+      chain: chain.id,
+      token,
+      balance,
+      decimals: decode('decimals', decimals) ?? 18,
+      name: said.name,
+      symbol: tidy(decode('symbol', symbol), 16),
+    };
+    if (said.pool && said.underlying) {
+      const market = chain.pools[lower(said.pool)];
+      // A fake receipt can claim to belong to Aave. Aave's own list says which ones do.
+      const real = receipts.has(token);
+      if (listed.has(lower(said.pool)) && !real) return [];
+      return [
+        {
           ...base,
           kind: 'market',
-          pool: said.POOL,
-          asset: said.UNDERLYING_ASSET_ADDRESS,
+          pool: said.pool,
+          asset: said.underlying,
           known: Boolean(market) && real,
-          title: market ?? (tidy(said.name) || 'Unnamed market'),
+          title: market ?? (said.name || 'Unnamed market'),
           maker: market ?? null,
-          value: t.balance,
-        };
-      }
-      if (ADDRESS.test(said.asset ?? '') && !/^0x0{40}$/.test(said.asset)) {
-        return { ...base, kind: 'vault', asset: said.asset, title: tidy(said.name) || 'Unnamed vault' };
-      }
-      return null;
-    })
-    .filter(Boolean);
+          value: balance,
+        },
+      ];
+    }
+    if (said.asset && !/^0x0{40}$/.test(said.asset)) {
+      return [{ ...base, kind: 'vault', asset: said.asset, title: said.name || 'Unnamed vault' }];
+    }
+    return [];
+  });
 
   const vaults = candidates.filter((p) => p.kind === 'vault');
   const asked = await inGroups(
@@ -146,10 +192,12 @@ export async function positionsOf(rpc, chain, address, tokens, block, reserves =
     vaults.flatMap((p) => chain.factories.map((f) => ({ to: f.at, data: encode(f.ask, [p.token]) }))),
     block,
   );
-  vaults.forEach((p, i) => {
-    const maker = chain.factories.find((f, k) => decode(f.ask, asked[i * chain.factories.length + k]) === true);
-    Object.assign(p, { known: Boolean(maker), maker: maker?.maker ?? null, forced: maker?.ask === 'isVaultV2' });
-  });
+  const factoryOf = new Map<Address, Factory | undefined>(
+    vaults.map((p, i) => [
+      p.token,
+      chain.factories.find((f, k) => decode(f.ask, asked[i * chain.factories.length + k]) === true),
+    ]),
+  );
 
   const details = await inGroups(
     rpc,
@@ -163,19 +211,26 @@ export async function positionsOf(rpc, chain, address, tokens, block, reserves =
     block,
   );
 
-  return candidates
-    .map((p, i) => {
-      const decimals = decode('decimals', details[i * 3]);
-      const number = decode('balanceOf', details[i * 3 + 2]);
-      if (decimals === undefined || decimals > 36) return null;
-      return {
+  return candidates.flatMap((p, i): Unpriced[] => {
+    const decimals = decode('decimals', details[i * 3]);
+    if (decimals === undefined || decimals > 36) return [];
+    const unit = { decimals, symbol: tidy(decode('symbol', details[i * 3 + 1]), 16) || 'tokens' };
+    if (p.kind === 'market') return [{ ...p, unit, cash: decode('balanceOf', details[i * 3 + 2]) }];
+    const value = decode('convertToAssets', details[i * 3 + 2]);
+    if (!value) return [];
+    const factory = factoryOf.get(p.token);
+    return [
+      {
         ...p,
-        unit: { decimals, symbol: tidy(decode('symbol', details[i * 3 + 1]), 16) || 'tokens' },
-        ...(p.kind === 'vault' ? { value: number } : { cash: number }),
-      };
-    })
-    .filter((p) => p && p.value !== undefined && p.value > 0n);
+        unit,
+        value,
+        known: Boolean(factory),
+        maker: factory?.maker ?? null,
+        forced: factory?.ask === 'isVaultV2',
+      },
+    ];
+  });
 }
 
 /** Under a hundred-thousandth of a token: leftovers, not a deposit worth testing. */
-export const isDust = (p) => p.value * 100000n < 10n ** BigInt(p.unit.decimals);
+export const isDust = (p: Pick<Position, 'value' | 'unit'>) => p.value * 100000n < 10n ** BigInt(p.unit.decimals);

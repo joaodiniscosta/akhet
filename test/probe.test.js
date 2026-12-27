@@ -4,9 +4,9 @@ import { createAccount, createAddressFromString, hexToBytes, bytesToHex } from '
 import { decodeErrorResult, encodeFunctionData, parseAbi } from 'viem';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { compile, probe } from '../contracts/compile.mjs';
-import { decode, encode } from '../src/engine/abi.js';
-import { readProbe } from '../src/engine/probe.js';
-import { PROBE } from '../src/engine/probe-code.js';
+import { decode, encode } from '../src/engine/abi.ts';
+import { readProbe } from '../src/engine/probe.ts';
+import { PROBE } from '../src/engine/probe-code.ts';
 import { OWNER, at } from './fake.js';
 
 const COIN = at(0xc01);

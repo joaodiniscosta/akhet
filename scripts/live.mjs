@@ -1,10 +1,10 @@
 // Runs the real check against the real nodes, with an address that belongs to an institution: npm run live
-import { CHAINS, checkChain, marketBoard, totals } from '../src/engine/index.js';
-import { createRpc } from '../src/engine/rpc.js';
-import { probed } from '../src/engine/drill.js';
-import { encode, decode } from '../src/engine/abi.js';
-import { NOBODY, ladder, slotOf } from '../src/engine/pretend.js';
-import { secondExit } from '../src/engine/second.js';
+import { CHAINS, checkChain, marketBoard, totals } from '../src/engine/index.ts';
+import { createRpc } from '../src/engine/rpc.ts';
+import { probed } from '../src/engine/drill.ts';
+import { encode, decode } from '../src/engine/abi.ts';
+import { NOBODY, ladder, slotOf } from '../src/engine/pretend.ts';
+import { secondExit } from '../src/engine/second.ts';
 import { listed } from '../history/measure.mjs';
 import { dollars, percent } from '../src/format.js';
 

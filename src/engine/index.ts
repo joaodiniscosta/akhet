@@ -1,20 +1,35 @@
-import { CHAINS } from './chains.js';
-import { createRpc } from './rpc.js';
-import { isDust, positionsOf, reservesOf, tokensOf } from './discover.js';
-import { pricesOf, usd } from './prices.js';
-import { drill, openings } from './drill.js';
+import { lower } from './abi.ts';
+import { CHAINS } from './chains.ts';
+import { isDust, positionsOf, reservesOf, tokensOf } from './discover.ts';
+import type { ListState } from './discover.ts';
+import { drill, openings } from './drill.ts';
+import { pricesOf, usd } from './prices.ts';
+import { createRpc } from './rpc.ts';
+import type { Address, Chain, Options, Position, Result } from './types.ts';
 
 export { CHAINS };
-export { totals } from './totals.js';
-export { marketBoard } from './board.js';
+export { totals } from './totals.ts';
+export { marketBoard } from './board.ts';
+
+export interface Watcher {
+  /** Called once, with every deposit found, before any of them is tested. */
+  onPositions?: (positions: Position[], about: { list: ListState; dust: number; block: number }) => void;
+  /** Called as each test ends. */
+  onResult?: (position: Position, result: Result) => void;
+  options?: Options;
+}
 
 /** Runs the whole check on one chain and reports each result as it arrives, largest deposit first. */
-export async function checkChain(chain, owner, { onPositions, onResult, options } = {}) {
+export async function checkChain(
+  chain: Chain,
+  owner: Address,
+  { onPositions, onResult, options }: Watcher = {},
+): Promise<void> {
   const rpc = createRpc(chain.nodes, options);
   const block = await rpc.block();
   const [{ tokens: listed, list }, reserves] = await Promise.all([
     tokensOf(chain, owner, options),
-    reservesOf(rpc, Object.keys(chain.pools), block),
+    reservesOf(rpc, Object.keys(chain.pools) as Address[], block),
   ]);
   const all = await positionsOf(
     rpc,
@@ -33,7 +48,7 @@ export async function checkChain(chain, owner, { onPositions, onResult, options 
     options,
   );
   const positions = kept
-    .map((p) => ({ ...p, price: prices.get(p.asset.toLowerCase()) ?? null }))
+    .map((p): Position => ({ ...p, price: prices.get(lower(p.asset)) ?? null }))
     .sort((a, b) => (usd(b, b.value) ?? -1) - (usd(a, a.value) ?? -1));
   onPositions?.(positions, { list, dust: all.length - kept.length, block });
   const first = await openings(rpc, positions, owner, block);
@@ -41,7 +56,7 @@ export async function checkChain(chain, owner, { onPositions, onResult, options 
   const worker = async () => {
     while (next < positions.length) {
       const position = positions[next++];
-      let result;
+      let result: Result;
       try {
         result = await drill(rpc, position, owner, block, first.get(position));
       } catch {

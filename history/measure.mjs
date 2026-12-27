@@ -1,12 +1,12 @@
 // One round of measurements: could a pretend depositor leave each vault and market with $10,000, $100,000, $1M and $10M?
 import { decodeFunctionResult, encodeFunctionData, parseAbi } from 'viem';
-import { CHAINS } from '../src/engine/chains.js';
-import { decode, encode } from '../src/engine/abi.js';
-import { inGroups, reservesOf, tidy } from '../src/engine/discover.js';
-import { pricesOf } from '../src/engine/prices.js';
-import { NOBODY, SIZES, ladder, slotOf } from '../src/engine/pretend.js';
-import { createRpc } from '../src/engine/rpc.js';
-import { secondExit } from '../src/engine/second.js';
+import { CHAINS } from '../src/engine/chains.ts';
+import { decode, encode } from '../src/engine/abi.ts';
+import { inGroups, reservesOf, tidy } from '../src/engine/discover.ts';
+import { pricesOf } from '../src/engine/prices.ts';
+import { NOBODY, SIZES, ladder, slotOf } from '../src/engine/pretend.ts';
+import { createRpc } from '../src/engine/rpc.ts';
+import { secondExit } from '../src/engine/second.ts';
 
 export const LEAST = 1_000_000; // smaller vaults say more about one depositor than about the vault
 const SLOTS = { v2: [12], v1: [0], market: [52] };

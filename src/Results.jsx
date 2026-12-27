@@ -7,8 +7,8 @@ import Sun from './Sun.jsx';
 import { useSort } from './sort.jsx';
 import { openShare } from './History.jsx';
 import { feedOf, keyOf } from './record.js';
-import { CHAINS, totals } from './engine/index.js';
-import { usd } from './engine/prices.js';
+import { CHAINS, totals } from './engine/index.ts';
+import { usd } from './engine/prices.ts';
 import { amount, dollars, percent, short } from './format.js';
 import { because, byHand, reason, status } from './words.js';
 
@@ -222,8 +222,7 @@ const Row = memo(function Row({ p, r, owner, past, isActive, isOpen, onToggle, o
           </button>
         </th>
         <td className="where">
-          {p.title}
-          {!p.known && <span className="note">Unrecognised</span>}
+          {p.title} {!p.known && <span className="note">Unrecognised</span>}
         </td>
         <td className="net">{CHAINS[p.chain].name}</td>
         <td className="n">{dollars(usd(p, p.value))}</td>
@@ -269,6 +268,8 @@ const COLUMNS = {
   share: { name: 'Share', get: (x) => (answered(x) ? (x.r.verdict === 'open' ? 1 : (x.r.share ?? 0)) : null) },
 };
 
+const NONE = []; // always the same one, so nothing is worked out again while there is nothing
+
 export default function Results({ owner, asked, chains, positions, busy, record, watching, news, onWatch, onAgain }) {
   const [active, setActive] = useState(null);
   const [open, setOpen] = useState({}); // undefined: never opened, so its detail isn't built yet
@@ -279,7 +280,7 @@ export default function Results({ owner, asked, chains, positions, busy, record,
   // Nothing is listed until both networks have said what they hold, so the list never shifts once it's there.
   const found = Object.values(chains);
   const ready = !busy || (found.length === Object.keys(CHAINS).length && found.every((c) => c.status !== 'looking'));
-  const listed = ready ? positions : [];
+  const listed = ready ? positions : NONE;
 
   const failed = names(chains, (c) => c.status === 'failed');
   const cut = names(chains, (c) => c.list === 'cut');

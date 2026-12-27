@@ -1,5 +1,7 @@
+import type { Address, Chain } from './types.ts';
+
 // Public nodes, free and open to browsers. `batch` is how many calls each one takes per request.
-export const CHAINS = {
+export const CHAINS: Record<1 | 8453, Chain> = {
   1: {
     id: 1,
     slug: 'ethereum',
@@ -13,7 +15,6 @@ export const CHAINS = {
     explorer: 'https://etherscan.io',
     oracle: '0x54586bE62E3c3580375aE3723C145253060Ca0C2',
     main: '0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2',
-    // Each factory can say whether it made a vault. That can't be faked by the vault itself.
     factories: [
       { at: '0xA1D94F746dEfa1928926b84fB2596c06926C0405', ask: 'isVaultV2', maker: 'Morpho' },
       { at: '0x1897A8997241C1cD4bD0698647e4EB7213535c24', ask: 'isMetaMorpho', maker: 'Morpho' },
@@ -51,4 +52,4 @@ export const CHAINS = {
     pools: { '0xa238dd80c259a72e81d7e4664a9801593f98d1c5': 'Aave V3' },
   },
 };
-export const MULTICALL = '0xcA11bde05977b3631167028862bE2a173976CA11';
+export const MULTICALL: Address = '0xcA11bde05977b3631167028862bE2a173976CA11';

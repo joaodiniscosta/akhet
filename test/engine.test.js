@@ -1,10 +1,10 @@
 import { because } from '../src/words.js';
 import { describe, expect, it } from 'vitest';
-import { checkChain } from '../src/engine/index.js';
-import { createRpc, readReply } from '../src/engine/rpc.js';
-import { totals } from '../src/engine/totals.js';
-import { tidy } from '../src/engine/discover.js';
-import { readRefusal } from '../src/engine/reasons.js';
+import { checkChain } from '../src/engine/index.ts';
+import { createRpc, readReply } from '../src/engine/rpc.ts';
+import { totals } from '../src/engine/totals.ts';
+import { tidy } from '../src/engine/discover.ts';
+import { readRefusal } from '../src/engine/reasons.ts';
 import { OWNER, at, burnGas, chain, revert, token } from './fake.js';
 
 const CASH = at(0xa);
@@ -307,6 +307,11 @@ describe('reading replies and names', () => {
     expect(readRefusal('0x6679996d').kind).toBe('debt');
     expect(readRefusal('0x').kind).toBe('silent');
     expect(readRefusal('0x12345678')).toEqual({ kind: 'other', said: 'error 0x12345678' });
+  });
+  it('keeps the reason of one deposit out of the next one', () => {
+    const first = readRefusal('0xf50a3b52');
+    first.kind = 'cash'; // what drill does when the market is short of cash
+    expect(readRefusal('0xf50a3b52').kind).toBe('wait');
   });
   it('explains refusals from Euler vaults', () => {
     expect(readRefusal('0xf077d877').kind).toBe('cash');

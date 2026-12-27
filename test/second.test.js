@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createRpc } from '../src/engine/rpc.js';
-import { drill } from '../src/engine/drill.js';
-import { plan } from '../src/engine/second.js';
-import { totals } from '../src/engine/totals.js';
+import { createRpc } from '../src/engine/rpc.ts';
+import { drill } from '../src/engine/drill.ts';
+import { plan } from '../src/engine/second.ts';
+import { totals } from '../src/engine/totals.ts';
 import { eventsOf, feed, pack, unpack } from '../history/format.mjs';
 import { OWNER, at, chain, token, vaultV2 } from './fake.js';
 

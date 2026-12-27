@@ -3,7 +3,7 @@ import Copy from './Copy.jsx';
 import Strip from './Strip.jsx';
 import Sun from './Sun.jsx';
 import { useSort } from './sort.jsx';
-import { CHAINS } from './engine/chains.js';
+import { CHAINS } from './engine/chains.ts';
 import { DAYS, RECORD, SIZE, feedOf } from './record.js';
 import { dollars } from './format.js';
 
@@ -63,7 +63,7 @@ export default function History({ record, failed }) {
       </h1>
       <p className="lead">
         Akhet tries to leave every vault on Morpho’s list and every asset in Aave’s main markets, on Ethereum and Base,
-        if it holds over $1 million. It uses a pretend depositor, so nobody’s wallet is on record.
+        if it holds over $1{'\u00a0'}million. It uses a pretend depositor, so nobody’s wallet is on record.
       </p>
       <div className="figures">
         <dl>

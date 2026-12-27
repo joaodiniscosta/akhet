@@ -1,13 +1,38 @@
-import { encode } from './abi.js';
-import { probedCall } from './probe.js';
-import { readRefusal } from './reasons.js';
-import { secondExit } from './second.js';
+import { encode } from './abi.ts';
+import { probedCall } from './probe.ts';
+import { readRefusal } from './reasons.ts';
+import { secondExit } from './second.ts';
+import type {
+  Address,
+  Call,
+  ForcedExit,
+  MarketPosition,
+  Position,
+  RefusalKind,
+  Reply,
+  Result,
+  Rpc,
+  VaultPosition,
+} from './types.ts';
+
+/** What it takes to leave: the price and the names don't matter. */
+type Leaving =
+  | Pick<VaultPosition, 'kind' | 'token' | 'asset' | 'balance' | 'value' | 'forced'>
+  | Pick<MarketPosition, 'kind' | 'token' | 'asset' | 'balance' | 'value' | 'pool' | 'cash'>;
+
+/** The answer to a full exit, and the node that gave it. */
+export interface Opening {
+  reply: Reply;
+  node: string;
+}
 
 const ALL = 2n ** 256n - 1n;
 const PARTS = 16n;
+/** Refusals that say nothing. If part of the money can leave, the rest is short of cash. */
+const VAGUE: RefusalKind[] = ['silent', 'other', 'shortfall'];
 
 /** The exact call the person would send, with the person as sender. Simulated, never signed or sent. */
-export function exitCall(position, owner, amount) {
+export function exitCall(position: Leaving, owner: Address, amount: bigint): Call {
   if (position.kind === 'vault')
     return { from: owner, to: position.token, data: encode('redeem', [amount, owner, owner]) };
   return {
@@ -18,15 +43,21 @@ export function exitCall(position, owner, amount) {
 }
 
 /** The same exit, run by the probe from the depositor's own address, so the money that arrives can be counted. */
-export function probed(position, owner, amount) {
+export function probed(position: Leaving, owner: Address, amount: bigint): Call {
   const { to, data } = exitCall(position, owner, amount);
   return probedCall(to, data, position.asset, owner);
 }
 
 /** Tries every full exit in a few large requests. A batch that fails is left out, and its deposits are asked one by one. */
-export async function openings(rpc, positions, owner, block, size = 20) {
-  const found = new Map();
-  const groups = [];
+export async function openings<P extends Position>(
+  rpc: Rpc,
+  positions: P[],
+  owner: Address,
+  block: number,
+  size = 20,
+): Promise<Map<P, Opening>> {
+  const found = new Map<P, Opening>();
+  const groups: P[][] = [];
   for (let i = 0; i < positions.length; i += size) groups.push(positions.slice(i, i + size));
   await Promise.all(
     groups.map(async (group) => {
@@ -48,18 +79,27 @@ export async function openings(rpc, positions, owner, block, size = 20) {
  * Simulates leaving with everything. If the contract refuses, looks for the most it would let go,
  * then asks a second node to confirm the answer at the same block.
  */
-export async function drill(rpc, position, owner, block, opening) {
+export async function drill(
+  rpc: Rpc,
+  position: Leaving,
+  owner: Address,
+  block: number,
+  opening?: Opening,
+): Promise<Result> {
   const total = position.balance;
-  const attempt = (amount) => probed(position, owner, amount);
-  const first =
-    opening ?? (await rpc.call([attempt(total)], block).then(({ replies, node }) => ({ reply: replies[0], node })));
+  const attempt = (amount: bigint) => probed(position, owner, amount);
+  const ask = async (): Promise<Opening> => {
+    const { replies, node } = await rpc.call([attempt(total)], block);
+    return { reply: replies[0], node };
+  };
+  const first = opening ?? (await ask());
   const full = first.reply;
   const result = { block, checked: 1, out: 0n, share: 0, receive: 0n, confirmed: null };
 
   if (full.status === 'unknown') return { ...result, verdict: 'unknown', why: 'node' };
 
   let best = 0n;
-  let bestReply = null;
+  let bestReply: Reply | null = null;
   if (full.status === 'ok') {
     best = total;
     bestReply = full;
@@ -83,7 +123,7 @@ export async function drill(rpc, position, owner, block, opening) {
     }
   }
 
-  const receive = bestReply ? bestReply.received : 0n;
+  const receive = bestReply?.received ?? 0n;
   // A contract that accepts the call but pays nothing has not let anyone out.
   if (best > 0n && receive === 0n) return { ...result, verdict: 'unknown', why: 'answer' };
 
@@ -92,7 +132,7 @@ export async function drill(rpc, position, owner, block, opening) {
 
   const questions = [attempt(total), ...(verdict === 'partial' ? [attempt(best)] : [])];
   const again = await rpc.second(questions, block, first.node);
-  let confirmed = null;
+  let confirmed: boolean | null = null;
   if (again) {
     const [everything, some] = again.replies;
     confirmed =
@@ -114,12 +154,12 @@ export async function drill(rpc, position, owner, block, opening) {
     position.cash < total
   )
     refusal.kind = 'cash';
-  if (refusal && verdict === 'partial' && ['silent', 'other', 'shortfall'].includes(refusal.kind))
-    refusal.kind = 'cash';
+  if (refusal && verdict === 'partial' && VAGUE.includes(refusal.kind)) refusal.kind = 'cash';
 
   const got = verdict === 'shut' ? 0n : receive;
-  let forced = null;
-  if (position.forced && verdict !== 'open' && !['paused', 'gate'].includes(refusal?.kind)) {
+  let forced: ForcedExit | null = null;
+  const closed = refusal?.kind === 'paused' || refusal?.kind === 'gate'; // no way out goes round these
+  if (position.kind === 'vault' && position.forced && verdict !== 'open' && !closed) {
     // A second way out is worth showing only if it adds something. If it can't be checked, the first answer still stands.
     forced = await secondExit(rpc, position, owner, block, got).catch(() => null);
     if (forced && forced.receive - got < position.value / 1000n) forced = null;

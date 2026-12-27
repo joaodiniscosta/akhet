@@ -1,4 +1,4 @@
-// Compiles the probe. `node contracts/compile.mjs` rewrites src/engine/probe-code.js;
+// Compiles the probe. `node contracts/compile.mjs` rewrites src/engine/probe-code.ts;
 // the tests compile it again and check that the committed bytecode matches the source.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +31,7 @@ export const probe = () =>
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const code = probe();
   writeFileSync(
-    new URL('../src/engine/probe-code.js', import.meta.url),
+    new URL('../src/engine/probe-code.ts', import.meta.url),
     `// Built from contracts/Probe.sol by contracts/compile.mjs. Do not edit.\nexport const PROBE = '${code}';\n`,
   );
   console.log(`${(code.length - 2) / 2} bytes`);

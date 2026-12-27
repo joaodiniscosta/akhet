@@ -1,0 +1,184 @@
+// The words the engine uses. Everything that crosses from one file to another is described here.
+import type { Address, Hex } from 'viem';
+
+export type { Address, Hex };
+
+/**
+ * The answer to one simulated call. "The contract said no" and "nobody could answer" are different things,
+ * and the types keep them apart: only a contract can revert, and an unknown is never shown as a closed exit.
+ */
+export type Reply =
+  | { status: 'ok'; data: Hex; received?: bigint }
+  | { status: 'revert'; data: Hex; message?: string; received?: bigint }
+  | { status: 'unknown'; data?: Hex; message?: string; received?: bigint };
+
+/** Values to pretend are in a contract's storage: address, then slot, then value. */
+export type State = Record<Address, Record<Hex, Hex>>;
+
+/** One call to simulate, from any address, with nothing signed or sent. */
+export interface Call {
+  to: Address;
+  data: Hex;
+  from?: Address;
+  /** Code to pretend is at `to`. */
+  code?: Hex;
+  state?: State;
+  /** Turns the node's reply into the real one. Null means that the node didn't do what it was asked. */
+  read?: (reply: Reply) => Reply | null;
+}
+
+export type Read = Pick<Call, 'to' | 'data'>;
+
+export interface Node {
+  url: string;
+  /** How many calls it takes per request. */
+  batch: number;
+}
+
+export interface Answers {
+  replies: Reply[];
+  /** The node that gave them. */
+  node: string;
+}
+
+export interface Rpc {
+  /** A block a couple behind the tip, so that every node already has it. */
+  block(): Promise<number>;
+  /** Tries each node in turn. Returns the replies and which node gave them. */
+  call(calls: Call[], block: number): Promise<Answers>;
+  /** Asks a different node the same question. Returns null if no other node can answer. */
+  second(calls: Call[], block: number, not: string): Promise<Answers | null>;
+}
+
+export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
+
+export interface Options {
+  fetch?: Fetcher;
+  /** Milliseconds before a request is given up. */
+  timeout?: number;
+  /** Milliseconds before the second try. It doubles each time. */
+  pause?: number;
+  tries?: number;
+  /** Requests to one node at the same time. */
+  lanes?: number;
+  /** Marks a call that a node keeps refusing as unknown, and goes on. */
+  loose?: boolean;
+  /** How many pages of tokens to ask the index for. */
+  pages?: number;
+}
+
+export interface Factory {
+  at: Address;
+  ask: 'isVaultV2' | 'isMetaMorpho' | 'isProxy';
+  maker: string;
+}
+
+export interface Chain {
+  id: number;
+  slug: string;
+  name: string;
+  nodes: Node[];
+  index: string;
+  explorer: string;
+  oracle: Address;
+  /** The main Aave market. */
+  main: Address;
+  /** Each factory can say whether it made a vault. That can't be faked by the vault itself. */
+  factories: Factory[];
+  /** Markets that work like Aave's, by address in lower case. */
+  pools: Record<Address, string>;
+}
+
+/** An asset of a market, with the token that people get for depositing it. */
+export interface Reserve {
+  pool: Address;
+  asset: Address;
+  receipt: Address;
+}
+
+export interface Unit {
+  decimals: number;
+  symbol: string;
+}
+
+interface Deposit {
+  chain: number;
+  token: Address;
+  balance: bigint;
+  decimals: number;
+  name: string;
+  symbol: string;
+  title: string;
+  /** The asset that comes out, and how much of it the deposit is said to be worth. */
+  asset: Address;
+  unit: Unit;
+  value: bigint;
+  /** Whether a factory or a market on the list vouches for the contract. */
+  known: boolean;
+  maker: string | null;
+  /** Dollars for one unit of the asset. Null when nobody has a price. */
+  price: number | null;
+}
+
+/** Shares in a standard vault. */
+export interface VaultPosition extends Deposit {
+  kind: 'vault';
+  /** Whether the vault has a second way out, for a penalty. */
+  forced: boolean;
+}
+
+/** A deposit in a market that works like Aave's. */
+export interface MarketPosition extends Deposit {
+  kind: 'market';
+  pool: Address;
+  /** What the market holds of the asset right now. */
+  cash?: bigint;
+}
+
+export type Position = VaultPosition | MarketPosition;
+
+export type RefusalKind = 'cash' | 'debt' | 'paused' | 'gate' | 'wait' | 'shortfall' | 'silent' | 'other';
+
+/** Why a contract said no. `said` is quoted to the person; `kind` picks the explanation. */
+export interface Refusal {
+  kind: RefusalKind;
+  said: string;
+}
+
+/** The second way out: what arrives, what it costs, and the calls that somebody would send. */
+export interface ForcedExit {
+  receive: bigint;
+  cost: bigint;
+  markets: number;
+  calls: Hex[];
+  /** Null when no other node could check. */
+  confirmed: true | null;
+  checked: number;
+}
+
+/** What came of trying to leave. */
+export type Result =
+  | {
+      verdict: 'open' | 'partial' | 'shut';
+      block: number;
+      /** How many calls were simulated. */
+      checked: number;
+      /** The most that can leave, in shares, as a part of the deposit, and in what arrives. */
+      out: bigint;
+      share: number;
+      receive: bigint;
+      confirmed: boolean | null;
+      refusal: Refusal | null;
+      forced: ForcedExit | null;
+    }
+  | {
+      verdict: 'unknown';
+      /** The node failed, the contract paid nothing, or two nodes disagree. */
+      why: 'node' | 'answer' | 'disagree';
+      block: number;
+      checked?: number;
+      out?: bigint;
+      share?: number;
+      receive?: bigint;
+      confirmed?: boolean | null;
+    };

@@ -8,7 +8,7 @@ import { short } from './format.js';
 import { useDawn } from './dawn.js';
 import Board from './Board.jsx';
 import Results from './Results.jsx';
-import { CHAINS, checkChain, marketBoard } from './engine/index.js';
+import { CHAINS, checkChain, marketBoard } from './engine/index.ts';
 
 const EXAMPLE = '0x464C71f6c2F760DdA6093dCB91C24c39e5d6e18c'; // Aave's own treasury: a public institution, not a person
 const ENS = defineChain({

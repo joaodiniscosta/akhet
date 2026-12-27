@@ -10,9 +10,9 @@ import {
   toFunctionSelector,
   decodeFunctionData,
 } from 'viem';
-import { abi } from '../src/engine/abi.js';
-import { MULTICALL } from '../src/engine/chains.js';
-import { MORPHO, second } from '../src/engine/second.js';
+import { abi } from '../src/engine/abi.ts';
+import { MULTICALL } from '../src/engine/chains.ts';
+import { MORPHO, second } from '../src/engine/second.ts';
 
 const MARK = keccak256(toBytes('akhet.probe.v1'));
 export const OWNER = '0x1111111111111111111111111111111111111111';
