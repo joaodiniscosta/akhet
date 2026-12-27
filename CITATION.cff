@@ -1,13 +1,13 @@
 cff-version: 1.2.0
 message: If you use or write about this work, please cite it like this.
 type: software
-title: "Akhet: how much of your DeFi deposit could you withdraw right now?"
-abstract: "Simulates withdrawing DeFi deposits on Ethereum and Base, and keeps a public record of which exits worked."
+title: 'Akhet: how much of your DeFi deposit could you withdraw right now?'
+abstract: 'Simulates withdrawing DeFi deposits on Ethereum and Base, and keeps a public record of which exits worked.'
 authors:
   - given-names: João
     family-names: Dinis Costa
     website: https://joaodiniscosta.github.io/portfolio/
 repository-code: https://github.com/joaodiniscosta/akhet
 license: AGPL-3.0-only
-version: 1.1.0
-date-released: 2026-12-26
+version: 1.2.0
+date-released: 2026-12-27

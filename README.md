@@ -14,13 +14,13 @@ Vaults and lending markets lend your deposit out. When too many people leave at 
 
 On 25 December 2026 an early version of this simulation ran on 1,629 deposits in 201 listed Morpho vaults:
 
-| Deposit size | Tested | Couldn't leave in full | Share |
-| --- | ---: | ---: | ---: |
-| Under $1,000 | 349 | 21 | 6% |
-| $1,000 to $10,000 | 278 | 22 | 8% |
-| $10,000 to $100,000 | 378 | 38 | 10% |
-| $100,000 to $1 million | 407 | 58 | 14% |
-| Over $1 million | 217 | 69 | 32% |
+| Deposit size           | Tested | Couldn't leave in full | Share |
+| ---------------------- | -----: | ---------------------: | ----: |
+| Under $1,000           |    349 |                     21 |    6% |
+| $1,000 to $10,000      |    278 |                     22 |    8% |
+| $10,000 to $100,000    |    378 |                     38 |   10% |
+| $100,000 to $1 million |    407 |                     58 |   14% |
+| Over $1 million        |    217 |                     69 |   32% |
 
 The sample covers vaults with over $10,000 and up to ten deposits each, the five largest and five at random among the first sixty listed, so large deposits are over-represented.
 
@@ -36,30 +36,46 @@ Reading a contract's own limit isn't enough: of 875 full exits that worked in Mo
 4. **Confirm.** A second node repeats the answer at the same block. If they disagree, no answer is shown.
 5. **Look for a second way out.** Morpho's newer vaults let any depositor [pull cash back from the markets](https://docs.morpho.org/developers/earn/tutorials/force-deallocate/) the vault lent to, for a penalty of up to 2%. When the usual exit falls short, Akhet plans the cheapest way through those markets, simulates it the same way, and shows what arrives, what it costs and the exact call.
 
+```mermaid
+sequenceDiagram
+    participant P as This page
+    participant A as Node A
+    participant B as Node B
+    P->>A: Pretend the probe's code is at the depositor's address, and run the full exit
+    Note over A: The probe calls redeem or withdraw as the depositor and counts the tokens that arrive
+    A-->>P: Paid, refused, or out of gas
+    loop If it was refused, up to four times
+        P->>A: The same exit, with 15 smaller amounts at once
+        A-->>P: The largest one that pays
+    end
+    P->>B: The same question, at the same block
+    B-->>P: If the two disagree, no answer is shown
+```
+
 ## The public record
 
 [An hourly job](.github/workflows/history.yml) tries to leave every listed Morpho vault and every main Aave market with over $1 million, on both chains, with $10,000, $100,000, $1 million and $10 million. The depositor is pretend: a state override gives an address that nobody uses the shares it needs, for that one call. No real wallet is looked at or recorded.
 
 The results are in [the data branch](https://github.com/joaodiniscosta/akhet/tree/data), and the History tab reads them from there. The days before the record began were measured from old blocks, once a day.
 
-| File | What it holds |
-| --- | --- |
-| `history.json` | Every measurement, one character each. [`format.mjs`](history/format.mjs) reads and writes it |
-| `events.json` | Each time a $100,000 exit closed or opened, once a second measurement agreed |
-| `feed.xml`, `feeds/*.xml` | The same as Atom feeds, for all exits and for each one |
+| File                      | What it holds                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `history.json`            | Every measurement, one character each. [`format.mjs`](history/format.mjs) reads and writes it |
+| `events.json`             | Each time a $100,000 exit closed or opened, once a second measurement agreed                  |
+| `feed.xml`, `feeds/*.xml` | The same as Atom feeds, for all exits and for each one                                        |
 
 To post the changes to a Telegram channel too, set the repository secrets `TELEGRAM_TOKEN` and `TELEGRAM_CHAT`.
 
 ## What it's built to survive
 
-| Problem | What happens |
-| --- | --- |
-| A contract says it paid and didn't | The probe counts nothing arriving, so the exit isn't called open |
-| A fake vault claims you own millions | Only vaults that Morpho's or Euler's factory confirms can add stuck money to the total |
-| A fake receipt claims to belong to Aave | It's dropped, because Aave's own list doesn't include it |
-| A token burns all the gas | It's isolated and skipped |
+| Problem                                 | What happens                                                                                 |
+| --------------------------------------- | -------------------------------------------------------------------------------------------- |
+| A contract says it paid and didn't      | The probe counts nothing arriving, so the exit isn't called open                             |
+| A fake vault claims you own millions    | Only vaults that Morpho's or Euler's factory confirms can add stuck money to the total       |
+| A fake receipt claims to belong to Aave | It's dropped, because Aave's own list doesn't include it                                     |
+| A token burns all the gas               | It's isolated and skipped                                                                    |
 | A node fails, lies or ignores the probe | Another node answers, or you see "No answer". A node failure is never shown as a closed exit |
-| The token list is down or cut short | Aave and Spark are still checked, and the page says the check is incomplete |
+| The token list is down or cut short     | Aave and Spark are still checked, and the page says the check is incomplete                  |
 
 The tests cover these. [The probe's tests](test/probe.test.js) run on a real EVM and check that the committed bytecode matches the source. [A weekly job](.github/workflows/live.yml) runs the whole check against the real chains.
 
@@ -72,17 +88,37 @@ The tests cover these. [The probe's tests](test/probe.test.js) run on a real EVM
 - An answer is true at one block. In a rush for the exit it can change within minutes.
 - Prices come from Aave's oracle, or DefiLlama for assets that Aave doesn't list.
 
+## Where things are
+
+| Path                     | What it holds                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| `src/engine/index.ts`    | The whole check on one network, from an address to an answer for each deposit      |
+| `src/engine/discover.ts` | Which tokens are deposits, and which of them can be trusted                        |
+| `src/engine/drill.ts`    | One exit: everything first, then the largest amount that works, then a second node |
+| `src/engine/second.ts`   | The second way out of Morpho's newer vaults                                        |
+| `src/engine/rpc.ts`      | The nodes. It keeps "the contract said no" apart from "the node failed"            |
+| `src/engine/types.ts`    | The words the engine uses, such as what a reply, a position and a result can be    |
+| `contracts/Probe.sol`    | The probe that counts the money. It's never deployed                               |
+| `history/`               | The hourly job, and the format of the public record                                |
+| `src/*.jsx`              | The pages                                                                          |
+| `test/`                  | A made-up network, a real EVM for the probe, and the built app in two browsers     |
+
+The engine is in TypeScript, uses only [viem](https://viem.sh) and doesn't know that there are pages, so it can run anywhere with `fetch`. Node runs it as it is, from version 22.18.
+
 ## Running it
 
 ```bash
 npm install
 npm run dev
-npm test         # no network needed
-npm run live     # against the real chains
-npm run probe    # rebuild the probe's bytecode
+npm run lint           # types, ESLint and Prettier
+npm test               # no network needed
+npm run build          # production build in ./dist
+npm run test:browser   # the built app in a computer's browser and an iPhone's, with accessibility checks
+npm run live           # against the real chains
+npm run probe          # rebuild the probe's bytecode
 node history/record.mjs data   # add one measurement to a local record
 ```
 
-`src/engine` has no dependency on the interface, so it can run anywhere with `fetch`.
+Every push to `main` is published only if the lint and all the tests pass. To change something, start with [CONTRIBUTING](CONTRIBUTING.md). What changed in each version is in the [CHANGELOG](CHANGELOG.md).
 
 Made by [João Dinis Costa](https://joaodiniscosta.github.io/portfolio/). [AGPL-3.0](LICENSE): use it, change it and share it, but if you publish a changed version, also as a website, its code has to be open under the same licence, with my name kept. Not financial advice.

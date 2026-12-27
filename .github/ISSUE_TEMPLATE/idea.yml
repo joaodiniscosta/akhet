@@ -1,0 +1,14 @@
+name: Another market, or an idea
+description: Something that Akhet could cover or explain better.
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would it do?
+    validations:
+      required: true
+  - type: textarea
+    id: trust
+    attributes:
+      label: For a new market, how can a real one be told from a fake?
+      description: For example, a factory or a registry that lists its contracts.

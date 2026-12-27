@@ -10,7 +10,7 @@ updates:
       default-days: 7
     groups:
       actions:
-        patterns: ["*"]
+        patterns: ['*']
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -19,9 +19,9 @@ updates:
       default-days: 7
     groups:
       packages:
-        patterns: ["*"]
+        patterns: ['*']
         update-types: [minor, patch]
     ignore:
       # A new major version is a decision, not maintenance.
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

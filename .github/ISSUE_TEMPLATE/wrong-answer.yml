@@ -1,0 +1,33 @@
+name: A wrong answer
+description: Akhet said that an exit works and it doesn't, or the other way round.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Everything here is public. If the deposit is yours, the vault and the block are enough, without your address.
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options: [Ethereum, Base]
+    validations:
+      required: true
+  - type: input
+    id: contract
+    attributes:
+      label: Vault or market
+      description: The address of its contract.
+      placeholder: 0x…
+    validations:
+      required: true
+  - type: input
+    id: block
+    attributes:
+      label: Block
+      description: It's in the detail of the deposit.
+  - type: textarea
+    id: what
+    attributes:
+      label: What Akhet said, and what is true
+    validations:
+      required: true
