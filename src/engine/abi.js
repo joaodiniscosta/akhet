@@ -29,5 +29,9 @@ export const encode = (functionName, args = []) => encodeFunctionData({ abi, fun
 /** Decodes a result, or returns undefined if the contract answered with something else. */
 export function decode(functionName, data) {
   if (!data || data === '0x') return undefined;
-  try { return decodeFunctionResult({ abi, functionName, data }); } catch { return undefined; }
+  try {
+    return decodeFunctionResult({ abi, functionName, data });
+  } catch {
+    return undefined;
+  }
 }

@@ -33,26 +33,60 @@ export default function Board({ board, failed }) {
   const shown = sorted(more ? board.rows : board.rows.filter((r) => r.all >= SMALL));
   return (
     <section className="panel" aria-labelledby="board-title">
-      <h2 id="board-title">{dollars(board.free)} of {dollars(board.all)} in Aave could leave now</h2>
-      <Figures items={[['Share', percent(board.free / board.all)], ['Lent out', dollars(board.all - board.free)], ['Assets', board.rows.length], ['Market', 'Aave V3, Ethereum'], ['Block', board.block.toLocaleString('en-GB')]]} />
+      <h2 id="board-title">
+        {dollars(board.free)} of {dollars(board.all)} in Aave could leave now
+      </h2>
+      <Figures
+        items={[
+          ['Share', percent(board.free / board.all)],
+          ['Lent out', dollars(board.all - board.free)],
+          ['Assets', board.rows.length],
+          ['Market', 'Aave V3, Ethereum'],
+          ['Block', board.block.toLocaleString('en-GB')],
+        ]}
+      />
       <Horizon
         label={`${percent(board.free / board.all)} of the money deposited in Aave V3 on Ethereum could leave now.`}
         blocks={board.rows.map((r) => ({ id: r.asset, name: r.symbol, size: r.all, share: r.share }))}
-        active={active} onActive={setActive}
+        active={active}
+        onActive={setActive}
       />
       <div className="scroll">
         <table>
-          <thead><tr>{head('asset')}{head('price', 'n extra')}{head('all', 'n')}{head('free', 'n')}{head('lent', 'n extra')}{head('share', 'n')}</tr></thead>
+          <thead>
+            <tr>
+              {head('asset')}
+              {head('price', 'n extra')}
+              {head('all', 'n')}
+              {head('free', 'n')}
+              {head('lent', 'n extra')}
+              {head('share', 'n')}
+            </tr>
+          </thead>
           <tbody>
             {shown.map((r) => (
-              <tr key={r.asset} className={active === r.asset ? 'is-active' : ''} onMouseEnter={() => setActive(r.asset)} onMouseLeave={() => setActive(null)}>
-                <th scope="row">{r.symbol}</th><td className="n extra">{dollars(r.price)}</td><td className="n">{dollars(r.all)}</td><td className="n">{dollars(r.free)}</td><td className="n extra">{dollars(r.all - r.free)}</td><td className="n strong">{percent(r.share)}</td>
+              <tr
+                key={r.asset}
+                className={active === r.asset ? 'is-active' : ''}
+                onMouseEnter={() => setActive(r.asset)}
+                onMouseLeave={() => setActive(null)}
+              >
+                <th scope="row">{r.symbol}</th>
+                <td className="n extra">{dollars(r.price)}</td>
+                <td className="n">{dollars(r.all)}</td>
+                <td className="n">{dollars(r.free)}</td>
+                <td className="n extra">{dollars(r.all - r.free)}</td>
+                <td className="n strong">{percent(r.share)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {small.length > 0 && <button type="button" className="quiet more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Hide' : 'Show'} {small.length} with under $100,000 deposited</button>}
+      {small.length > 0 && (
+        <button type="button" className="quiet more" aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? 'Hide' : 'Show'} {small.length} with under $100,000 deposited
+        </button>
+      )}
     </section>
   );
 }

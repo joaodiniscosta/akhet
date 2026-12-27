@@ -15,10 +15,24 @@ export const id = (chain, at) => `${chain.slug}:${at.toLowerCase()}`;
 
 /** The vaults Morpho lists. If its API is down, the caller keeps the list it had. */
 export async function listed() {
-  const query = '{ v2: vaultV2s(first: 500, where: { chainId_in: [1, 8453], listed: true }) { items { address name chain { id } asset { address } totalAssetsUsd } } v1: vaults(first: 500, where: { chainId_in: [1, 8453], listed: true }) { items { address name chain { id } asset { address } state { totalAssetsUsd } } } }';
-  const response = await fetch('https://api.morpho.org/graphql', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }), signal: AbortSignal.timeout(30000) });
+  const query =
+    '{ v2: vaultV2s(first: 500, where: { chainId_in: [1, 8453], listed: true }) { items { address name chain { id } asset { address } totalAssetsUsd } } v1: vaults(first: 500, where: { chainId_in: [1, 8453], listed: true }) { items { address name chain { id } asset { address } state { totalAssetsUsd } } } }';
+  const response = await fetch('https://api.morpho.org/graphql', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ query }),
+    signal: AbortSignal.timeout(30000),
+  });
   const { data } = await response.json();
-  const take = (items, type) => items.map((v) => ({ chain: v.chain.id, at: v.address.toLowerCase(), asset: v.asset.address.toLowerCase(), name: tidy(v.name) || 'Unnamed vault', type, worth: v.totalAssetsUsd ?? v.state?.totalAssetsUsd ?? 0 }));
+  const take = (items, type) =>
+    items.map((v) => ({
+      chain: v.chain.id,
+      at: v.address.toLowerCase(),
+      asset: v.asset.address.toLowerCase(),
+      name: tidy(v.name) || 'Unnamed vault',
+      type,
+      worth: v.totalAssetsUsd ?? v.state?.totalAssetsUsd ?? 0,
+    }));
   const all = [...take(data.v2.items, 'v2'), ...take(data.v1.items, 'v1')].filter((v) => v.worth >= LEAST);
   if (all.length < 20) throw new Error('The list looks wrong');
   return all.map(({ worth, ...v }) => v);
@@ -27,22 +41,54 @@ export async function listed() {
 /** The assets in each chain's main Aave market. */
 export async function markets(chain, rpc, block) {
   const reserves = await reservesOf(rpc, [chain.main], block);
-  const names = await inGroups(rpc, reserves.map((r) => ({ to: r.asset, data: encode('symbol') })), block);
-  return reserves.map((r, i) => ({ chain: chain.id, at: r.receipt, asset: r.asset.toLowerCase(), pool: chain.main, name: tidy(decode('symbol', names[i]), 24) || 'token', type: 'market' }));
+  const names = await inGroups(
+    rpc,
+    reserves.map((r) => ({ to: r.asset, data: encode('symbol') })),
+    block,
+  );
+  return reserves.map((r, i) => ({
+    chain: chain.id,
+    at: r.receipt,
+    asset: r.asset.toLowerCase(),
+    pool: chain.main,
+    name: tidy(decode('symbol', names[i]), 24) || 'token',
+    type: 'market',
+  }));
 }
 
 /** What each target holds in dollars at this block, with what the simulation needs to know about its asset. */
 async function sized(chain, rpc, targets, block) {
-  const prices = await pricesOf(rpc, chain, targets.map((t) => t.asset), block);
-  const answers = await inGroups(rpc, targets.flatMap((t) => [
-    { to: t.asset, data: encode('decimals') },
-    { to: t.at, data: t.type === 'market' ? encode('totalSupply') : encodeFunctionData({ abi: total, functionName: 'totalAssets' }) },
-  ]), block);
+  const prices = await pricesOf(
+    rpc,
+    chain,
+    targets.map((t) => t.asset),
+    block,
+  );
+  const answers = await inGroups(
+    rpc,
+    targets.flatMap((t) => [
+      { to: t.asset, data: encode('decimals') },
+      {
+        to: t.at,
+        data:
+          t.type === 'market' ? encode('totalSupply') : encodeFunctionData({ abi: total, functionName: 'totalAssets' }),
+      },
+    ]),
+    block,
+  );
   return targets.flatMap((t, i) => {
     const decimals = decode('decimals', answers[i * 2]);
     const price = prices.get(t.asset);
     let held;
-    try { held = decodeFunctionResult({ abi: t.type === 'market' ? parseAbi(['function totalSupply() view returns (uint256)']) : total, functionName: t.type === 'market' ? 'totalSupply' : 'totalAssets', data: answers[i * 2 + 1] }); } catch { return []; }
+    try {
+      held = decodeFunctionResult({
+        abi: t.type === 'market' ? parseAbi(['function totalSupply() view returns (uint256)']) : total,
+        functionName: t.type === 'market' ? 'totalSupply' : 'totalAssets',
+        data: answers[i * 2 + 1],
+      });
+    } catch {
+      return [];
+    }
     if (decimals === undefined || !price) return [];
     const all = (Number(held) / 10 ** decimals) * price;
     return all >= LEAST ? [{ ...t, kind: t.type === 'market' ? 'market' : 'vault', decimals, price, all }] : [];
@@ -58,13 +104,19 @@ const worked = (r) => r.status === 'ok' && r.received > 0n;
  */
 export async function measure(chain, rpc, targets, block, slots) {
   const ready = await sized(chain, rpc, targets, block);
-  for (const t of ready) if (!slots.has(t.at)) slots.set(t.at, await slotOf(rpc, t.at, block, SLOTS[t.type]).catch(() => null));
+  for (const t of ready)
+    if (!slots.has(t.at)) slots.set(t.at, await slotOf(rpc, t.at, block, SLOTS[t.type]).catch(() => null));
   const rungs = await ladder(rpc, ready, slots, block);
   const waiting = new Map(ready.map((t) => [t, rungs.filter((r) => r.t === t)]).filter(([, mine]) => mine.length));
   const levels = new Map();
   for (let step = 1; step <= SIZES.length; step++) {
     const asked = [...waiting].filter(([t, mine]) => !levels.has(t) && mine.length >= step);
-    const { replies } = asked.length ? await rpc.call(asked.map(([, mine]) => mine.at(-step).call), block) : { replies: [] };
+    const { replies } = asked.length
+      ? await rpc.call(
+          asked.map(([, mine]) => mine.at(-step).call),
+          block,
+        )
+      : { replies: [] };
     asked.forEach(([t, mine], i) => {
       if (replies[i].status === 'unknown') levels.set(t, null);
       else if (worked(replies[i])) levels.set(t, mine.length - step + 1);
@@ -79,7 +131,13 @@ export async function measure(chain, rpc, targets, block, slots) {
     if (t.type === 'v2') {
       // Only the sizes that failed need the second way out, and one that fails settles the larger ones too.
       for (const r of mine.slice(usual)) {
-        const exit = await secondExit(rpc, { token: t.at, asset: t.asset, value: r.assets, state: r.state }, NOBODY, block, 0n).catch(() => null);
+        const exit = await secondExit(
+          rpc,
+          { token: t.at, asset: t.asset, value: r.assets, state: r.state },
+          NOBODY,
+          block,
+          0n,
+        ).catch(() => null);
         if (!exit || exit.receive + exit.cost < (r.assets * 995n) / 1000n) break;
         either += 1;
       }

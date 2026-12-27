@@ -15,4 +15,11 @@ export function readProbe(reply) {
 }
 
 /** Any call, run by the probe from the depositor's own address, so the money that arrives can be counted. */
-export const probedCall = (to, data, asset, owner, state) => ({ from: owner, to: owner, data: encode('leave', [to, data, asset]), code: PROBE, state, read: readProbe });
+export const probedCall = (to, data, asset, owner, state) => ({
+  from: owner,
+  to: owner,
+  data: encode('leave', [to, data, asset]),
+  code: PROBE,
+  state,
+  read: readProbe,
+});

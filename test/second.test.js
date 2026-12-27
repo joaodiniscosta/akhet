@@ -6,13 +6,27 @@ import { totals } from '../src/engine/totals.js';
 import { eventsOf, feed, pack, unpack } from '../history/format.mjs';
 import { OWNER, at, chain, token, vaultV2 } from './fake.js';
 
-const CASH = at(0xca); const VAULT = at(0xf2);
-const nodes = [{ url: 'http://one', batch: 20 }, { url: 'http://two', batch: 1 }];
+const CASH = at(0xca);
+const VAULT = at(0xf2);
+const nodes = [
+  { url: 'http://one', batch: 20 },
+  { url: 'http://two', batch: 1 },
+];
 const M = 1_000000n;
 async function leave(settings) {
   const { vault, ...rest } = vaultV2({ asset: CASH, held: 1000n * M, idle: 0n, ...settings });
   const { fetch } = chain({ [CASH]: token({ balances: {} }), [VAULT]: vault, ...rest });
-  const position = { kind: 'vault', token: VAULT, asset: CASH, balance: 1000n * M, value: 1000n * M, unit: { decimals: 6, symbol: 'USDC' }, forced: true, known: true, price: 1 };
+  const position = {
+    kind: 'vault',
+    token: VAULT,
+    asset: CASH,
+    balance: 1000n * M,
+    value: 1000n * M,
+    unit: { decimals: 6, symbol: 'USDC' },
+    forced: true,
+    known: true,
+    price: 1,
+  };
   return { position, r: await drill(createRpc(nodes, { fetch, pause: 0 }), position, OWNER, 1000) };
 }
 
@@ -43,10 +57,28 @@ describe('the second way out', () => {
     expect((await leave({ markets: [{ cash: 1n }] })).r.forced).toBeNull();
   });
   it('is not offered when withdrawals are paused', async () => {
-    expect((await leave({ markets: [{ cash: 5000n * M }], more: { redeem: () => { throw Object.assign(new Error('x'), { data: '0x9e87fac8' }); } } })).r).toMatchObject({ refusal: { kind: 'paused' }, forced: null });
+    expect(
+      (
+        await leave({
+          markets: [{ cash: 5000n * M }],
+          more: {
+            redeem: () => {
+              throw Object.assign(new Error('x'), { data: '0x9e87fac8' });
+            },
+          },
+        })
+      ).r,
+    ).toMatchObject({ refusal: { kind: 'paused' }, forced: null });
   });
   it('uses the cheapest market first', () => {
-    const { legs } = plan([{ adapter: 'a', cash: 900n, penalty: 10n ** 16n }, { adapter: 'b', cash: 500n, penalty: 0n }], 400n, 0n);
+    const { legs } = plan(
+      [
+        { adapter: 'a', cash: 900n, penalty: 10n ** 16n },
+        { adapter: 'b', cash: 500n, penalty: 0n },
+      ],
+      400n,
+      0n,
+    );
     expect(legs.map((l) => l.adapter)).toEqual(['b']);
   });
 });
@@ -54,7 +86,8 @@ describe('the second way out', () => {
 describe('the record', () => {
   const items = { a: { name: 'Vault <A>', chain: 1, type: 'v2' } };
   it('packs a measurement into one character and back', () => {
-    for (let usual = 0; usual < 5; usual++) for (let either = usual; either < 5; either++) expect(unpack(pack({ usual, either }))).toEqual({ usual, either });
+    for (let usual = 0; usual < 5; usual++)
+      for (let either = usual; either < 5; either++) expect(unpack(pack({ usual, either }))).toEqual({ usual, either });
     expect(unpack('.')).toBeNull();
   });
   it('reports an exit that closes or opens, and nothing else', () => {
@@ -67,7 +100,12 @@ describe('the record', () => {
     expect(eventsOf({ a: { usual: 3 } }, now(0, 3), items, 1)[0].text).toContain('forced exit still works');
   });
   it('writes a feed that a stranger’s vault name can’t break', () => {
-    const text = feed('t', 'feed.xml', eventsOf({ a: { usual: 3 } }, new Map([['a', { usual: 0, either: 0 }]]), items, 1), 1);
+    const text = feed(
+      't',
+      'feed.xml',
+      eventsOf({ a: { usual: 3 } }, new Map([['a', { usual: 0, either: 0 }]]), items, 1),
+      1,
+    );
     expect(text).toContain('Vault &lt;A&gt; on Ethereum');
     expect(text).not.toContain('<A>');
   });

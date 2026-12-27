@@ -1,7 +1,9 @@
 // Public nodes, free and open to browsers. `batch` is how many calls each one takes per request.
 export const CHAINS = {
   1: {
-    id: 1, slug: 'ethereum', name: 'Ethereum',
+    id: 1,
+    slug: 'ethereum',
+    name: 'Ethereum',
     nodes: [
       { url: 'https://ethereum-rpc.publicnode.com', batch: 20 },
       { url: 'https://eth.drpc.org', batch: 1 },
@@ -29,7 +31,9 @@ export const CHAINS = {
     },
   },
   8453: {
-    id: 8453, slug: 'base', name: 'Base',
+    id: 8453,
+    slug: 'base',
+    name: 'Base',
     nodes: [
       { url: 'https://base-rpc.publicnode.com', batch: 20 },
       { url: 'https://mainnet.base.org', batch: 5 },

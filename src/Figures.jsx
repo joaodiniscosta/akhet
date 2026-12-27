@@ -2,8 +2,30 @@
 export default function Figures({ items, second = false }) {
   return (
     <div className="figures">
-      <dl>{items.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
-      <p className="key"><span><i className="swatch" />Could leave</span>{second && <span><i className="swatch is-second" />Second way out</span>}<span><i className="swatch is-held" />Can’t leave</span></p>
+      <dl>
+        {items.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="key">
+        <span>
+          <i className="swatch" />
+          Could leave
+        </span>
+        {second && (
+          <span>
+            <i className="swatch is-second" />
+            Second way out
+          </span>
+        )}
+        <span>
+          <i className="swatch is-held" />
+          Can’t leave
+        </span>
+      </p>
     </div>
   );
 }

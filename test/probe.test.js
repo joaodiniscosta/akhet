@@ -9,15 +9,22 @@ import { readProbe } from '../src/engine/probe.js';
 import { PROBE } from '../src/engine/probe-code.js';
 import { OWNER, at } from './fake.js';
 
-const COIN = at(0xc01); const actors = parseAbi(['function mint(address,uint256)', 'function set(address)', 'function redeem(uint256,address,address) returns (uint256)']);
-let code; let vm;
+const COIN = at(0xc01);
+const actors = parseAbi([
+  'function mint(address,uint256)',
+  'function set(address)',
+  'function redeem(uint256,address,address) returns (uint256)',
+]);
+let code;
+let vm;
 const address = (a) => createAddressFromString(a);
 
 async function put(where, bytecode) {
   await vm.stateManager.putAccount(address(where), createAccount({ balance: 10n ** 20n }));
   await vm.stateManager.putCode(address(where), hexToBytes(bytecode));
 }
-const call = (to, data, gasLimit = 30_000_000n) => vm.evm.runCall({ to: address(to), caller: address(OWNER), origin: address(OWNER), data: hexToBytes(data), gasLimit });
+const call = (to, data, gasLimit = 30_000_000n) =>
+  vm.evm.runCall({ to: address(to), caller: address(OWNER), origin: address(OWNER), data: hexToBytes(data), gasLimit });
 /** Puts the probe at the depositor's address, as the node does, and tries to leave. */
 async function leave(target, amount) {
   await put(OWNER, PROBE);
@@ -45,7 +52,9 @@ describe('the probe, on a real EVM', () => {
   it('passes on the reason for a refusal', async () => {
     const reply = await leave(VAULT, 5000n);
     expect(reply.status).toBe('revert');
-    expect(decodeErrorResult({ abi: parseAbi(['error Error(string)']), data: reply.data }).args[0]).toBe('insufficient liquidity');
+    expect(decodeErrorResult({ abi: parseAbi(['error Error(string)']), data: reply.data }).args[0]).toBe(
+      'insufficient liquidity',
+    );
   });
   it('catches a contract that says it paid and paid nothing', async () => {
     await put(at(0xa2), code.Liar);

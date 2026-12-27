@@ -13,8 +13,15 @@ export function amount(value, { decimals, symbol }) {
 /** Dollars, rounded down: $3.42M, $15,206, $4.18. */
 export function dollars(n) {
   if (n === null || n === undefined) return 'No price';
-  for (const [size, letter] of [[1e9, 'B'], [1e6, 'M']]) {
-    if (n >= size) { const v = n / size; const f = v >= 100 ? 1 : v >= 10 ? 10 : 100; return `$${(Math.floor(v * f) / f).toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)}${letter}`; }
+  for (const [size, letter] of [
+    [1e9, 'B'],
+    [1e6, 'M'],
+  ]) {
+    if (n >= size) {
+      const v = n / size;
+      const f = v >= 100 ? 1 : v >= 10 ? 10 : 100;
+      return `$${(Math.floor(v * f) / f).toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2)}${letter}`;
+    }
   }
   if (n >= 100) return `$${Math.floor(n).toLocaleString('en-GB')}`;
   if (n >= 0.01) return `$${(Math.floor(n * 100) / 100).toFixed(2)}`;

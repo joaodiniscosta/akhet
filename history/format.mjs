@@ -11,23 +11,27 @@ export const latest = (log) => unpack(log.slice(-24).replace(/\.+$/, '').at(-1))
 export const NAMES = ['under $10,000', '$10,000', '$100,000', '$1 million', '$10 million'];
 const KEY = 2; // alerts are about the $100,000 exit
 
-const where = (item) => (item.type === 'market' ? `${item.name} in Aave V3` : item.name) + (item.chain === 1 ? ' on Ethereum' : ' on Base');
+const where = (item) =>
+  (item.type === 'market' ? `${item.name} in Aave V3` : item.name) + (item.chain === 1 ? ' on Ethereum' : ' on Base');
 
 /** Exits of $100,000 that stopped working, or work again, since the last measurement. */
 export function eventsOf(before, found, items, time) {
   const out = [];
   for (const [key, now] of found) {
     const was = before[key];
-    if (!was || !items[key] || (was.usual >= KEY) === (now.usual >= KEY)) continue;
+    if (!was || !items[key] || was.usual >= KEY === now.usual >= KEY) continue;
     const kind = now.usual >= KEY ? 'opened' : 'closed';
-    const text = kind === 'opened' ? `${where(items[key])}: a $100,000 withdrawal works again.`
-      : `${where(items[key])}: a $100,000 withdrawal no longer works. ${now.usual ? `The largest that does is ${NAMES[now.usual]}.` : 'Not even $10,000 can leave the usual way.'}${now.either >= KEY ? ' Morpho’s forced exit still works, for a penalty.' : ''}`;
+    const text =
+      kind === 'opened'
+        ? `${where(items[key])}: a $100,000 withdrawal works again.`
+        : `${where(items[key])}: a $100,000 withdrawal no longer works. ${now.usual ? `The largest that does is ${NAMES[now.usual]}.` : 'Not even $10,000 can leave the usual way.'}${now.either >= KEY ? ' Morpho’s forced exit still works, for a penalty.' : ''}`;
     out.push({ time, key, kind, text });
   }
   return out;
 }
 
-const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
+const xml = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
 const APP = 'https://joaodiniscosta.github.io/portfolio/akhet/#history';
 const RAW = 'https://raw.githubusercontent.com/joaodiniscosta/akhet/data/';
 

@@ -16,9 +16,22 @@ export async function checkChain(chain, owner, { onPositions, onResult, options 
     tokensOf(chain, owner, options),
     reservesOf(rpc, Object.keys(chain.pools), block),
   ]);
-  const all = await positionsOf(rpc, chain, owner, [...new Set([...listed, ...reserves.map((r) => r.receipt)])], block, reserves);
+  const all = await positionsOf(
+    rpc,
+    chain,
+    owner,
+    [...new Set([...listed, ...reserves.map((r) => r.receipt)])],
+    block,
+    reserves,
+  );
   const kept = all.filter((p) => !isDust(p));
-  const prices = await pricesOf(rpc, chain, kept.map((p) => p.asset), block, options);
+  const prices = await pricesOf(
+    rpc,
+    chain,
+    kept.map((p) => p.asset),
+    block,
+    options,
+  );
   const positions = kept
     .map((p) => ({ ...p, price: prices.get(p.asset.toLowerCase()) ?? null }))
     .sort((a, b) => (usd(b, b.value) ?? -1) - (usd(a, a.value) ?? -1));
@@ -29,7 +42,11 @@ export async function checkChain(chain, owner, { onPositions, onResult, options 
     while (next < positions.length) {
       const position = positions[next++];
       let result;
-      try { result = await drill(rpc, position, owner, block, first.get(position)); } catch { result = { verdict: 'unknown', why: 'node', block }; }
+      try {
+        result = await drill(rpc, position, owner, block, first.get(position));
+      } catch {
+        result = { verdict: 'unknown', why: 'node', block };
+      }
       onResult?.(position, result);
     }
   };

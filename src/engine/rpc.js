@@ -13,7 +13,8 @@ export function readReply(reply) {
   if (/out of gas|gas required exceeds|gas limit|timed? ?out/i.test(message)) return { status: 'unknown', message };
   const raw = typeof error.data === 'string' ? error.data : error.data?.data;
   const data = HEX.test(raw ?? '') ? raw : undefined;
-  if (error.code === 3 || /revert/i.test(message) || (data && data.length >= 10)) return { status: 'revert', data: data ?? '0x', message };
+  if (error.code === 3 || /revert/i.test(message) || (data && data.length >= 10))
+    return { status: 'revert', data: data ?? '0x', message };
   return null;
 }
 
@@ -24,7 +25,10 @@ function overrides({ to, code, state = {} }) {
   return out;
 }
 
-export function createRpc(nodes, { fetch: fetcher = (...a) => fetch(...a), timeout = 15000, pause = 350, tries = 3, lanes = 4, loose = false } = {}) {
+export function createRpc(
+  nodes,
+  { fetch: fetcher = (...a) => fetch(...a), timeout = 15000, pause = 350, tries = 3, lanes = 4, loose = false } = {},
+) {
   async function post(node, requests) {
     const body = requests.map((r, id) => ({ jsonrpc: '2.0', id, ...r }));
     const response = await fetcher(node.url, {
@@ -46,10 +50,17 @@ export function createRpc(nodes, { fetch: fetcher = (...a) => fetch(...a), timeo
     const run = async (part) => {
       for (let attempt = 0; ; attempt++) {
         try {
-          const replies = await post(node, part.map((c) => ({
-            method: 'eth_call',
-            params: [{ to: c.to, data: c.data, ...(c.from && { from: c.from }) }, block, ...(c.code || c.state ? [overrides(c)] : [])],
-          })));
+          const replies = await post(
+            node,
+            part.map((c) => ({
+              method: 'eth_call',
+              params: [
+                { to: c.to, data: c.data, ...(c.from && { from: c.from }) },
+                block,
+                ...(c.code || c.state ? [overrides(c)] : []),
+              ],
+            })),
+          );
           const read = replies.map((reply, i) => {
             const plain = readReply(reply);
             return plain && part[i].read ? part[i].read(plain) : plain;
@@ -64,7 +75,8 @@ export function createRpc(nodes, { fetch: fetcher = (...a) => fetch(...a), timeo
       }
     };
     const out = [];
-    for (let i = 0; i < parts.length; i += lanes) out.push(...(await Promise.all(parts.slice(i, i + lanes).map(run))).flat());
+    for (let i = 0; i < parts.length; i += lanes)
+      out.push(...(await Promise.all(parts.slice(i, i + lanes).map(run))).flat());
     return out;
   }
 
@@ -76,7 +88,9 @@ export function createRpc(nodes, { fetch: fetcher = (...a) => fetch(...a), timeo
           const [reply] = await post(node, [{ method: 'eth_blockNumber', params: [] }]);
           const n = Number(BigInt(reply.result));
           if (n > 0) return n - 2;
-        } catch { /* next node */ }
+        } catch {
+          /* next node */
+        }
       }
       throw new Error('No node answered');
     },
@@ -84,7 +98,11 @@ export function createRpc(nodes, { fetch: fetcher = (...a) => fetch(...a), timeo
     async call(calls, block) {
       const at = `0x${block.toString(16)}`;
       for (const node of nodes) {
-        try { return { replies: await callOn(node, calls, at), node: node.url }; } catch { /* next node */ }
+        try {
+          return { replies: await callOn(node, calls, at), node: node.url };
+        } catch {
+          /* next node */
+        }
       }
       throw new Error('No node answered');
     },
@@ -92,7 +110,11 @@ export function createRpc(nodes, { fetch: fetcher = (...a) => fetch(...a), timeo
     async second(calls, block, not) {
       const at = `0x${block.toString(16)}`;
       for (const node of nodes.filter((n) => n.url !== not)) {
-        try { return { replies: await callOn(node, calls, at), node: node.url }; } catch { /* next node */ }
+        try {
+          return { replies: await callOn(node, calls, at), node: node.url };
+        } catch {
+          /* next node */
+        }
       }
       return null;
     },

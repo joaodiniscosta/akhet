@@ -1,0 +1,6 @@
+dist
+public
+data
+src/engine/probe-code.*
+playwright-report
+test-results

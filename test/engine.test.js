@@ -7,24 +7,50 @@ import { tidy } from '../src/engine/discover.js';
 import { readRefusal } from '../src/engine/reasons.js';
 import { OWNER, at, burnGas, chain, revert, token } from './fake.js';
 
-const CASH = at(0xa); const VAULT = at(0xb); const POOL = at(0xc); const RECEIPT = at(0xd); const BAD = at(0xe); const FACTORY = at(0xfa); const ORACLE = at(0x0c1e);
-const NODES = [{ url: 'https://one', batch: 20 }, { url: 'https://two', batch: 1 }];
-const chainOf = (nodes = NODES) => ({ id: 1, nodes, index: 'https://index', slug: 'ethereum', oracle: ORACLE, factories: [{ at: FACTORY, ask: 'isVaultV2', maker: 'Morpho' }], pools: { [POOL]: 'Aave V3' } });
+const CASH = at(0xa);
+const VAULT = at(0xb);
+const POOL = at(0xc);
+const RECEIPT = at(0xd);
+const BAD = at(0xe);
+const FACTORY = at(0xfa);
+const ORACLE = at(0x0c1e);
+const NODES = [
+  { url: 'https://one', batch: 20 },
+  { url: 'https://two', batch: 1 },
+];
+const chainOf = (nodes = NODES) => ({
+  id: 1,
+  nodes,
+  index: 'https://index',
+  slug: 'ethereum',
+  oracle: ORACLE,
+  factories: [{ at: FACTORY, ask: 'isVaultV2', maker: 'Morpho' }],
+  pools: { [POOL]: 'Aave V3' },
+});
 
 async function check(contracts, { index, fetch, nodes, prices } = {}) {
   const fake = chain(contracts, { prices, index: index ?? Object.keys(contracts) });
-  const found = []; let info;
+  const found = [];
+  let info;
   await checkChain(chainOf(nodes), OWNER, {
     options: { fetch: fetch ? fetch(fake.fetch) : fake.fetch, pause: 0 },
-    onPositions: (list, i) => { info = { list, ...i }; },
+    onPositions: (list, i) => {
+      info = { list, ...i };
+    },
     onResult: (p, r) => found.push({ ...p, ...r }),
   });
   return { found, info, calls: fake.calls };
 }
 
-const vault = (liquid, { held = 1000n * 10n ** 18n, price = 10n ** 12n, refuse = 'insufficient liquidity', ...more } = {}) => ({
+const vault = (
+  liquid,
+  { held = 1000n * 10n ** 18n, price = 10n ** 12n, refuse = 'insufficient liquidity', ...more } = {},
+) => ({
   ...token({ symbol: 'vUSDC', decimals: 18, balances: { [OWNER]: held } }),
-  name: () => 'Prime vault', asset: () => CASH, convertToAssets: (s) => s / price, maxRedeem: () => 0n,
+  name: () => 'Prime vault',
+  asset: () => CASH,
+  convertToAssets: (s) => s / price,
+  maxRedeem: () => 0n,
   redeem: (shares, receiver, owner, from) => {
     if (from.toLowerCase() !== owner.toLowerCase()) revert('not owner');
     if (shares / price > liquid) revert(refuse);
@@ -38,30 +64,46 @@ describe('vaults', () => {
   it('says everything gets out when the exit works, even if maxRedeem says zero', async () => {
     const { found } = await check({ [CASH]: cash, [VAULT]: vault(10n ** 12n) });
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ verdict: 'open', share: 1, receive: 1000_000000n, confirmed: true, title: 'Prime vault' });
+    expect(found[0]).toMatchObject({
+      verdict: 'open',
+      share: 1,
+      receive: 1000_000000n,
+      confirmed: true,
+      title: 'Prime vault',
+    });
   });
   it('finds how much gets out when the vault is short of cash', async () => {
-    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(372_500000n) });
+    const {
+      found: [r],
+    } = await check({ [CASH]: cash, [VAULT]: vault(372_500000n) });
     expect(r.verdict).toBe('partial');
     expect(r.share).toBeGreaterThan(0.3724);
     expect(r.share).toBeLessThanOrEqual(0.3725); // never promises more than works
     expect(r.refusal).toEqual({ kind: 'cash', said: 'insufficient liquidity' });
   });
   it('finds very small exits instead of rounding them to nothing', async () => {
-    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(500000n) });
+    const {
+      found: [r],
+    } = await check({ [CASH]: cash, [VAULT]: vault(500000n) });
     expect(r.verdict).toBe('partial');
     expect(r.share).toBeCloseTo(0.0005, 4);
   });
   it('calls an exit shut when only crumbs are left, and still has it confirmed', async () => {
-    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(40000n) });
+    const {
+      found: [r],
+    } = await check({ [CASH]: cash, [VAULT]: vault(40000n) });
     expect(r).toMatchObject({ verdict: 'shut', receive: 0n, confirmed: true });
   });
   it('says nothing gets out when the vault is empty', async () => {
-    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(-1n, { refuse: 'NotEnoughLiquidity()' }) });
+    const {
+      found: [r],
+    } = await check({ [CASH]: cash, [VAULT]: vault(-1n, { refuse: 'NotEnoughLiquidity()' }) });
     expect(r).toMatchObject({ verdict: 'shut', share: 0, out: 0n, confirmed: true, refusal: { kind: 'cash' } });
   });
   it('does not call an exit open when the contract pays nothing', async () => {
-    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(0n, { redeem: () => 0n }) });
+    const {
+      found: [r],
+    } = await check({ [CASH]: cash, [VAULT]: vault(0n, { redeem: () => 0n }) });
     expect(r).toMatchObject({ verdict: 'unknown', why: 'answer' });
   });
   it('simulates with the depositor as sender and never sends a transaction', async () => {
@@ -74,28 +116,44 @@ describe('vaults', () => {
 describe('Aave-style markets', () => {
   const market = (free, limit = 10n ** 30n) => ({
     [CASH]: token({ balances: { [RECEIPT]: free } }),
-    [RECEIPT]: { ...token({ symbol: 'aUSDC', balances: { [OWNER]: 1000_000000n } }), POOL: () => POOL, UNDERLYING_ASSET_ADDRESS: () => CASH },
-    [POOL]: { getReservesList: () => [CASH], getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, BigInt(RECEIPT), 0n, 0n], withdraw: (asset, amount) => {
-      const wanted = amount > 10n ** 60n ? 1000_000000n : amount;
-      if (wanted > limit) revert('HealthFactorLowerThanLiquidationThreshold()');
-      if (wanted > free) revert();
-      return wanted;
-    } },
+    [RECEIPT]: {
+      ...token({ symbol: 'aUSDC', balances: { [OWNER]: 1000_000000n } }),
+      POOL: () => POOL,
+      UNDERLYING_ASSET_ADDRESS: () => CASH,
+    },
+    [POOL]: {
+      getReservesList: () => [CASH],
+      getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, BigInt(RECEIPT), 0n, 0n],
+      withdraw: (asset, amount) => {
+        const wanted = amount > 10n ** 60n ? 1000_000000n : amount;
+        if (wanted > limit) revert('HealthFactorLowerThanLiquidationThreshold()');
+        if (wanted > free) revert();
+        return wanted;
+      },
+    },
   });
   it('blames the market when it lacks the cash', async () => {
-    const { found: [r] } = await check(market(250_000000n));
+    const {
+      found: [r],
+    } = await check(market(250_000000n));
     expect(r).toMatchObject({ title: 'Aave V3', verdict: 'partial', refusal: { kind: 'cash' } });
     expect(r.share).toBeCloseTo(0.25, 3);
   });
   it('blames the loan when a debt holds the deposit back', async () => {
-    const { found: [r] } = await check(market(10n ** 12n, 600_000000n));
+    const {
+      found: [r],
+    } = await check(market(10n ** 12n, 600_000000n));
     expect(r).toMatchObject({ verdict: 'partial', refusal: { kind: 'debt' } });
     expect(r.share).toBeCloseTo(0.6, 3);
   });
   it('marks a market it does not recognise', async () => {
-    const c = market(10n ** 12n); const other = at(0xf);
-    c[other] = c[POOL]; c[RECEIPT].POOL = () => other;
-    const { found: [r] } = await check(c);
+    const c = market(10n ** 12n);
+    const other = at(0xf);
+    c[other] = c[POOL];
+    c[RECEIPT].POOL = () => other;
+    const {
+      found: [r],
+    } = await check(c);
     expect(r).toMatchObject({ known: false, maker: null, title: 'aUSDC' });
   });
 });
@@ -107,11 +165,17 @@ describe('money', () => {
     return totals(found.map((r) => ({ p: r, r })));
   };
   it('adds up what leaves and what stays, in dollars', async () => {
-    expect(await sum({ [CASH]: cash, [VAULT]: vault(250_000000n), ...vouched })).toMatchObject({ all: 1000, counted: 1, claims: 0 });
+    expect(await sum({ [CASH]: cash, [VAULT]: vault(250_000000n), ...vouched })).toMatchObject({
+      all: 1000,
+      counted: 1,
+      claims: 0,
+    });
     expect((await sum({ [CASH]: cash, [VAULT]: vault(250_000000n), ...vouched })).free).toBeCloseTo(250, 0);
   });
   it('counts the money that arrives, not the money the contract says it paid', async () => {
-    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(10n ** 12n, { pays: () => 7_000000n }) });
+    const {
+      found: [r],
+    } = await check({ [CASH]: cash, [VAULT]: vault(10n ** 12n, { pays: () => 7_000000n }) });
     expect(r).toMatchObject({ verdict: 'open', receive: 7_000000n });
   });
   it('leaves out millions that an unknown contract only claims to hold', async () => {
@@ -119,13 +183,25 @@ describe('money', () => {
     expect(await sum({ [CASH]: cash, [VAULT]: fake })).toMatchObject({ all: 0, free: 0, claims: 1 });
   });
   it('says when a deposit has no price', async () => {
-    expect(await sum({ [CASH]: cash, [VAULT]: vault(10n ** 12n), ...vouched }, {})).toMatchObject({ counted: 0, unpriced: 1 });
+    expect(await sum({ [CASH]: cash, [VAULT]: vault(10n ** 12n), ...vouched }, {})).toMatchObject({
+      counted: 0,
+      unpriced: 1,
+    });
   });
   it('ignores a fake receipt that claims to belong to Aave', async () => {
     const FAKE = at(0xbad);
     const { found } = await check({
-      [CASH]: cash, [POOL]: { getReservesList: () => [CASH], getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, 1n << 100n, 0n, 0n], withdraw: () => 5n },
-      [FAKE]: { ...token({ balances: { [OWNER]: 10n ** 15n } }), POOL: () => POOL, UNDERLYING_ASSET_ADDRESS: () => CASH },
+      [CASH]: cash,
+      [POOL]: {
+        getReservesList: () => [CASH],
+        getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, 1n << 100n, 0n, 0n],
+        withdraw: () => 5n,
+      },
+      [FAKE]: {
+        ...token({ balances: { [OWNER]: 10n ** 15n } }),
+        POOL: () => POOL,
+        UNDERLYING_ASSET_ADDRESS: () => CASH,
+      },
     });
     expect(found).toHaveLength(0);
   });
@@ -133,9 +209,12 @@ describe('money', () => {
 
 describe('when things go wrong', () => {
   const good = { [CASH]: cash, [VAULT]: vault(10n ** 12n) };
-  const down = (url) => (real) => (u, i) => (u.startsWith(url) ? Promise.resolve(new Response('busy', { status: 503 })) : real(u, i));
+  const down = (url) => (real) => (u, i) =>
+    u.startsWith(url) ? Promise.resolve(new Response('busy', { status: 503 })) : real(u, i);
   it('moves to another node, and says the answer has no second opinion', async () => {
-    const { found: [r] } = await check(good, { fetch: down('https://one') });
+    const {
+      found: [r],
+    } = await check(good, { fetch: down('https://one') });
     expect(r).toMatchObject({ verdict: 'open', confirmed: null });
   });
   it('never reports a closed exit because the nodes failed', async () => {
@@ -143,21 +222,29 @@ describe('when things go wrong', () => {
     let n = 0;
     const flaky = (u, i) => (!u.includes('/api/') && ++n > 6 ? Promise.reject(new Error('offline')) : fake.fetch(u, i));
     const seen = [];
-    await checkChain(chainOf(), OWNER, { options: { fetch: flaky, pause: 0 }, onResult: (p, r) => seen.push(r.verdict) }).catch(() => seen.push('failed'));
+    await checkChain(chainOf(), OWNER, {
+      options: { fetch: flaky, pause: 0 },
+      onResult: (p, r) => seen.push(r.verdict),
+    }).catch(() => seen.push('failed'));
     expect(seen).not.toContain('shut');
   });
   it('refuses to pick a side when two nodes disagree', async () => {
     const lying = chain({ [CASH]: cash, [VAULT]: vault(-1n) }, {});
-    const { found: [r] } = await check(good, { fetch: (real) => (u, i) => (u === 'https://two' ? lying.fetch(u, i) : real(u, i)) });
+    const {
+      found: [r],
+    } = await check(good, { fetch: (real) => (u, i) => (u === 'https://two' ? lying.fetch(u, i) : real(u, i)) });
     expect(r).toMatchObject({ verdict: 'unknown', why: 'disagree' });
   });
   it('refuses to answer when a node ignores the probe', async () => {
     const deaf = (real) => (u, i) => {
       if (!i?.body) return real(u, i);
-      const body = JSON.parse(i.body); const strip = (r) => (r.params[2] ? { ...r, params: [{ ...r.params[0], to: at(0x99) }, r.params[1]] } : r);
+      const body = JSON.parse(i.body);
+      const strip = (r) => (r.params[2] ? { ...r, params: [{ ...r.params[0], to: at(0x99) }, r.params[1]] } : r);
       return real(u, { ...i, body: JSON.stringify(Array.isArray(body) ? body.map(strip) : strip(body)) });
     };
-    const { found: [r] } = await check(good, { fetch: deaf });
+    const {
+      found: [r],
+    } = await check(good, { fetch: deaf });
     expect(r).toMatchObject({ verdict: 'unknown', why: 'node' });
   });
   it('survives a hostile token that burns all the gas', async () => {
@@ -165,18 +252,32 @@ describe('when things go wrong', () => {
     expect(found.map((r) => r.verdict)).toEqual(['open']);
   });
   it('treats out of gas as unknown, not as a closed exit', async () => {
-    const { found: [r] } = await check({ [CASH]: cash, [VAULT]: vault(0n, { redeem: burnGas }) });
+    const {
+      found: [r],
+    } = await check({ [CASH]: cash, [VAULT]: vault(0n, { redeem: burnGas }) });
     expect(r).toMatchObject({ verdict: 'unknown', why: 'node' });
   });
   it('still checks known markets, straight from the chain, when the token list is down', async () => {
     const FAR = at(0xabcdef123456n);
-    const market = { getReservesList: () => [CASH], getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, 3n, BigInt(FAR), 0n], withdraw: () => 500n * 10n ** 6n };
+    const market = {
+      getReservesList: () => [CASH],
+      getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, 3n, BigInt(FAR), 0n],
+      withdraw: () => 500n * 10n ** 6n,
+    };
     const old = { ...market, getReserveData: () => [0n, 0n, 0n, 0n, 0n, 0n, 0n, BigInt(FAR), 0n, 0n] };
     for (const pool of [market, old]) {
-      const { found, info } = await check({
-        [CASH]: token({ balances: { [FAR]: 900n * 10n ** 6n } }), [POOL]: pool,
-        [FAR]: { ...token({ balances: { [OWNER]: 500n * 10n ** 6n } }), POOL: () => POOL, UNDERLYING_ASSET_ADDRESS: () => CASH },
-      }, { fetch: (f) => (url, init) => (url.includes('/api/v2/') ? Promise.reject(new Error('down')) : f(url, init)) });
+      const { found, info } = await check(
+        {
+          [CASH]: token({ balances: { [FAR]: 900n * 10n ** 6n } }),
+          [POOL]: pool,
+          [FAR]: {
+            ...token({ balances: { [OWNER]: 500n * 10n ** 6n } }),
+            POOL: () => POOL,
+            UNDERLYING_ASSET_ADDRESS: () => CASH,
+          },
+        },
+        { fetch: (f) => (url, init) => (url.includes('/api/v2/') ? Promise.reject(new Error('down')) : f(url, init)) },
+      );
       expect(info.list).toBe('missing');
       expect(found.map((r) => r.verdict)).toEqual(['open']);
     }

@@ -9,7 +9,16 @@ export function status(r) {
 export function reason(r) {
   if (r.verdict === 'waiting' || r.verdict === 'open') return '';
   if (r.verdict === 'unknown') return { disagree: 'Nodes disagree', answer: 'No money arrives' }[r.why] ?? 'Nodes busy';
-  return { cash: 'No free cash', shortfall: 'Contract fails', debt: 'Covers a loan', paused: 'Paused', gate: 'Not allowed', wait: 'Waiting period', silent: 'Refused', other: 'Refused' }[r.refusal?.kind ?? 'silent'];
+  return {
+    cash: 'No free cash',
+    shortfall: 'Contract fails',
+    debt: 'Covers a loan',
+    paused: 'Paused',
+    gate: 'Not allowed',
+    wait: 'Waiting period',
+    silent: 'Refused',
+    other: 'Refused',
+  }[r.refusal?.kind ?? 'silent'];
 }
 
 // The contract writes this text, so anything that looks like a link is left out.
@@ -18,14 +27,19 @@ const quote = (said) => (said && !/https?:|www\.|\.[a-z]{2,}/i.test(said) ? ` It
 export function because(p, r) {
   if (r.verdict === 'waiting') return 'Simulating a full withdrawal.';
   if (r.verdict === 'unknown') {
-    return {
-      disagree: 'Two nodes gave different answers for the same block, so neither is shown. Check again in a minute.',
-      answer: 'The contract accepts the withdrawal, but no money arrives. It may use a request queue.',
-    }[r.why] ?? 'The public nodes didn’t finish the simulation. This says nothing about your deposit. Check again in a minute.';
+    return (
+      {
+        disagree: 'Two nodes gave different answers for the same block, so neither is shown. Check again in a minute.',
+        answer: 'The contract accepts the withdrawal, but no money arrives. It may use a request queue.',
+      }[r.why] ??
+      'The public nodes didn’t finish the simulation. This says nothing about your deposit. Check again in a minute.'
+    );
   }
   if (r.verdict === 'open') {
     const lost = r.receive < p.value ? Number(((p.value - r.receive) * 10000n) / p.value) / 100 : 0;
-    return lost >= 0.1 ? `The full withdrawal works, but ${lost}% less arrives than the ${p.kind} says the deposit is worth.` : 'The full withdrawal works at this block.';
+    return lost >= 0.1
+      ? `The full withdrawal works, but ${lost}% less arrives than the ${p.kind} says the deposit is worth.`
+      : 'The full withdrawal works at this block.';
   }
   const thing = p.kind === 'vault' ? 'vault' : 'market';
   return {
@@ -44,6 +58,22 @@ export function byHand(p, owner, r) {
   const max = '115792089237316195423570985008687907853269984665640564039457584007913129639935';
   const some = r.verdict === 'partial' ? r.out.toString() : null;
   return p.kind === 'vault'
-    ? { contract: p.token, fn: 'redeem', args: [['shares', some ?? p.balance.toString()], ['receiver', owner], ['owner', owner]] }
-    : { contract: p.pool, fn: 'withdraw', args: [['asset', p.asset], ['amount', some ?? max], ['to', owner]] };
+    ? {
+        contract: p.token,
+        fn: 'redeem',
+        args: [
+          ['shares', some ?? p.balance.toString()],
+          ['receiver', owner],
+          ['owner', owner],
+        ],
+      }
+    : {
+        contract: p.pool,
+        fn: 'withdraw',
+        args: [
+          ['asset', p.asset],
+          ['amount', some ?? max],
+          ['to', owner],
+        ],
+      };
 }

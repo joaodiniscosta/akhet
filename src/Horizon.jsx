@@ -8,7 +8,19 @@ export default function Horizon({ blocks, label, active, onActive, onPick }) {
   const large = blocks.filter((b) => b.size / all >= 0.0035);
   const small = blocks.filter((b) => b.size / all < 0.0035);
   const rest = small.reduce((sum, b) => sum + b.size, 0);
-  const shown = rest > 0 ? [...large, { id: 'rest', name: `${small.length} more`, size: rest, share: small.reduce((sum, b) => sum + b.size * b.share, 0) / rest, second: small.reduce((sum, b) => sum + b.size * (b.second ?? 0), 0) / rest }] : large;
+  const shown =
+    rest > 0
+      ? [
+          ...large,
+          {
+            id: 'rest',
+            name: `${small.length} more`,
+            size: rest,
+            share: small.reduce((sum, b) => sum + b.size * b.share, 0) / rest,
+            second: small.reduce((sum, b) => sum + b.size * (b.second ?? 0), 0) / rest,
+          },
+        ]
+      : large;
   return (
     <div className="horizon" role="img" aria-label={label} onMouseLeave={() => onActive?.(null)}>
       {shown.map((b, i) => (
@@ -19,7 +31,9 @@ export default function Horizon({ blocks, label, active, onActive, onPick }) {
           onMouseEnter={() => onActive?.(b.id)}
           onClick={() => b.id !== 'rest' && onPick?.(b.id)}
         >
-          <span className="free" /><span className="held" /><span className="second" />
+          <span className="free" />
+          <span className="held" />
+          <span className="second" />
           <span className="name">{b.name}</span>
         </div>
       ))}
