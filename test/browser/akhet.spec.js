@@ -77,7 +77,8 @@ test('nothing is wider than the screen, and all of it is accessible', async ({ p
     await expect(
       page.locator('main').getByRole('heading', { name: ready }).filter({ visible: true }).first(),
     ).toBeVisible();
-    await page.waitForTimeout(1500); // what arrives has arrived
+    await expect(page.locator('html')).not.toHaveAttribute('data-dawn'); // the page has opened
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => `${name}, ${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
