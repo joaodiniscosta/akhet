@@ -1,6 +1,7 @@
 name: History
 
-# Measures every exit once an hour and adds the result to the data branch, which the History tab reads.
+# Measures every exit and adds the result to the data branch, which the History tab reads.
+# It asks to run every hour. GitHub starts it when it has room, which in practice is every few hours.
 on:
   schedule:
     - cron: '23 * * * *'

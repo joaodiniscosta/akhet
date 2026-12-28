@@ -5,8 +5,15 @@ export function unpack(char) {
   const n = DIGITS.indexOf(char ?? '.');
   return n < 0 ? null : { usual: Math.floor(n / 5), either: n % 5 };
 }
-/** The last answer for an exit. One that a node didn't answer lately keeps the answer before, for up to a day of hourly runs. */
-export const latest = (log) => unpack(log.slice(-24).replace(/\.+$/, '').at(-1));
+const DAY = 86400;
+/** The last answer for an exit. One that a node didn't answer lately keeps the answer before, for up to a day. */
+export function latest(log, times) {
+  for (let i = times.length - 1; i >= 0 && times[i] > times.at(-1) - DAY; i--) {
+    const seen = unpack(log[i]);
+    if (seen) return seen;
+  }
+  return null;
+}
 
 export const NAMES = ['under $10,000', '$10,000', '$100,000', '$1 million', '$10 million'];
 const KEY = 2; // alerts are about the $100,000 exit
@@ -32,7 +39,7 @@ export function eventsOf(before, found, items, time) {
 
 const xml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);
-const APP = 'https://joaodiniscosta.github.io/portfolio/akhet/#history';
+const APP = 'https://joaodiniscosta.github.io/akhet/#history';
 const RAW = 'https://raw.githubusercontent.com/joaodiniscosta/akhet/data/';
 
 export function feed(title, name, events, time) {

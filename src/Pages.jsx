@@ -167,7 +167,7 @@ export function Method() {
         <div>
           <h2>How the history is measured</h2>
           <p>
-            About once an hour, a pretend depositor tries to leave each vault with $10,000, $100,000, $1 million and $10
+            Every few hours, a pretend depositor tries to leave each vault with $10,000, $100,000, $1 million and $10
             million. A node is told, for one simulated call, that the pretend address owns that many shares. No real
             wallet is looked at.
           </p>

@@ -172,7 +172,7 @@ export default function History({ record, failed }) {
         <div>
           <h2>Latest changes</h2>
           {events.length === 0 ? (
-            <p>No $100,000 exit has closed or opened since the hourly record began.</p>
+            <p>No $100,000 exit has closed or opened since the record began.</p>
           ) : (
             <ul>
               {events.slice(0, 8).map((e) => (
@@ -196,7 +196,7 @@ export default function History({ record, failed }) {
       </div>
       <p className="proof">
         “Largest exit” is the largest of $10,000, $100,000, $1 million and $10 million that worked, at the prices of the
-        day. The past was measured once a day from old blocks, and the present about once an hour. Vaults that Morpho no
+        day. The past was measured once a day from old blocks, and the present every few hours. Vaults that Morpho no
         longer lists aren’t in it, so the past can look a little better than it was. The full record is public, in{' '}
         <a href="https://github.com/joaodiniscosta/akhet/tree/data">the data branch</a>.
       </p>

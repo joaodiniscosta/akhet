@@ -4,7 +4,7 @@
 
 You don't connect a wallet or sign anything, and there's no server.
 
-<a href="https://joaodiniscosta.github.io/akhet/"><img src="docs/demo.webp" width="100%" alt="Demo of Akhet: 59% of the money in Aave could leave now. The treasury of Aave is checked, 133 deposits are tested, and $12.1M of its $14.5M could leave. One deposit of $2.35M is stuck because the market has no free cash. The hourly record shows which exits closed, and the same check runs on a phone."></a>
+<a href="https://joaodiniscosta.github.io/akhet/"><img src="docs/demo.webp" width="100%" alt="Demo of Akhet: 59% of the money in Aave could leave now. The treasury of Aave is checked, 133 deposits are tested, and $12.1M of its $14.5M could leave. One deposit of $2.35M is stuck because the market has no free cash. The public record shows which exits closed, and the same check runs on a phone."></a>
 
 **[Open Akhet](https://joaodiniscosta.github.io/akhet/)** or [watch the demo as a video](https://joaodiniscosta.github.io/akhet/demo.mp4). The check in it is a real one from 26 December 2026, sped up.
 
@@ -54,7 +54,7 @@ sequenceDiagram
 
 ## The public record
 
-[An hourly job](.github/workflows/history.yml) tries to leave every listed Morpho vault and every main Aave market with over $1 million, on both chains, with $10,000, $100,000, $1 million and $10 million. The depositor is pretend: a state override gives an address that nobody uses the shares it needs, for that one call. No real wallet is looked at or recorded.
+[A job](.github/workflows/history.yml) that GitHub starts every few hours tries to leave every listed Morpho vault and every main Aave market with over $1 million, on both chains, with $10,000, $100,000, $1 million and $10 million. The depositor is pretend: a state override gives an address that nobody uses the shares it needs, for that one call. No real wallet is looked at or recorded.
 
 The results are in [the data branch](https://github.com/joaodiniscosta/akhet/tree/data), and the History tab reads them from there. The days before the record began were measured from old blocks, once a day.
 
@@ -99,7 +99,7 @@ The tests cover these. [The probe's tests](test/probe.test.js) run on a real EVM
 | `src/engine/rpc.ts`      | The nodes. It keeps "the contract said no" apart from "the node failed"            |
 | `src/engine/types.ts`    | The words the engine uses, such as what a reply, a position and a result can be    |
 | `contracts/Probe.sol`    | The probe that counts the money. It's never deployed                               |
-| `history/`               | The hourly job, and the format of the public record                                |
+| `history/`               | The job that measures, and the format of the public record                         |
 | `src/*.jsx`              | The pages                                                                          |
 | `test/`                  | A made-up network, a real EVM for the probe, and the built app in two browsers     |
 

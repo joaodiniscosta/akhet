@@ -42,7 +42,7 @@ export function read({ times, items }) {
       key,
       ...item,
       days,
-      now: latest(log),
+      now: latest(log, times),
       measured: measured.length,
       open: measured.length ? measured.reduce((s, d) => s + d.open / d.n, 0) / measured.length : null,
     };

@@ -83,7 +83,9 @@ async function round(time, blocks, use = rpcs, whole = false) {
 
 const time = Math.floor(Date.now() / 1000);
 const last = history.times.length - 1;
-const before = Object.fromEntries(Object.entries(history.items).map(([key, item]) => [key, latest(item.log)]));
+const before = Object.fromEntries(
+  Object.entries(history.items).map(([key, item]) => [key, latest(item.log, history.times)]),
+);
 const found = await round(time, tips);
 if (!found) throw new Error('Nothing could be measured');
 

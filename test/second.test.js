@@ -3,7 +3,7 @@ import { createRpc } from '../src/engine/rpc.ts';
 import { drill } from '../src/engine/drill.ts';
 import { plan } from '../src/engine/second.ts';
 import { totals } from '../src/engine/totals.ts';
-import { eventsOf, feed, pack, unpack } from '../history/format.mjs';
+import { eventsOf, feed, latest, pack, unpack } from '../history/format.mjs';
 import { OWNER, at, chain, token, vaultV2 } from './fake.js';
 
 const CASH = at(0xca);
@@ -108,5 +108,18 @@ describe('the record', () => {
     );
     expect(text).toContain('Vault &lt;A&gt; on Ethereum');
     expect(text).not.toContain('<A>');
+  });
+});
+
+describe('the latest answer of an exit', () => {
+  const hour = 3600;
+  const good = pack({ usual: 3, either: 3 });
+  it('is the last one, or the one before if a node didn’t answer', () => {
+    const times = [0, 5, 11, 16].map((h) => h * hour);
+    expect(latest(`..${good}.`, times)).toEqual({ usual: 3, either: 3 });
+  });
+  it('is nothing after a day without one, however few the measurements', () => {
+    const times = [0, 7, 14, 21, 28].map((h) => h * hour);
+    expect(latest(`${good}....`, times)).toBeNull();
   });
 });
