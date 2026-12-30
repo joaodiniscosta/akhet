@@ -162,6 +162,7 @@ export async function secondExit(
   owner: Address,
   block: number,
   free: bigint,
+  signer = owner,
 ): Promise<ForcedExit | null> {
   let routes = await routesOf(rpc, position.token, block);
   for (let round = 0; round < 2 && routes.length; round++) {
@@ -176,7 +177,7 @@ export async function secondExit(
       const calls = callsFor(legs, amount, owner);
       return {
         calls,
-        probe: probedCall(position.token, enc('multicall', [calls]), position.asset, owner, position.state),
+        probe: probedCall(position.token, enc('multicall', [calls]), position.asset, owner, position.state, signer),
       };
     };
     const { replies, nodes } = await rpc.call(
@@ -210,6 +211,7 @@ export async function secondExit(
           position.asset,
           owner,
           position.state,
+          signer,
         ),
       ),
       block,

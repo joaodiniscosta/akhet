@@ -44,8 +44,8 @@ export function token({ symbol = 'USDC', decimals = 6, balances = {}, ...more } 
   };
 }
 
-export function chain(contracts, { index = [], block = 1000, prices = {} } = {}) {
-  const run = ({ to, data, from }) => {
+export function chain(contracts, { index = [], block = 1000, prices = {}, code = '0x' } = {}) {
+  const run = ({ to, data, from, origin = from }) => {
     const c = contracts[to.toLowerCase()];
     const special = c?.raw?.(data, from);
     if (special !== undefined) return special;
@@ -63,20 +63,20 @@ export function chain(contracts, { index = [], block = 1000, prices = {} } = {})
     }
     if (!c) return '0x';
     if (!c[functionName]) revert();
-    const result = c[functionName](...args, from);
+    const result = c[functionName](...args, from, { origin });
     return typeof result === 'string' && result.startsWith('raw:')
       ? result.slice(4)
       : encodeFunctionResult({ abi, functionName, result });
   };
   // Stands in for Probe.sol, which test/probe.test.js runs on a real EVM. `pays` lets a contract lie about what it paid.
-  const probe = ({ to: owner, data }) => {
+  const probe = ({ to: owner, data, from: origin }) => {
     const {
       args: [target, exit],
     } = decodeFunctionData({ abi, data });
     const report = (outcome, received = 0n, said = '0x') =>
       encodeFunctionResult({ abi, functionName: 'leave', result: [MARK, outcome, received, said] });
     try {
-      const answer = run({ to: target, data: exit, from: owner });
+      const answer = run({ to: target, data: exit, from: owner, origin });
       return report(1n, contracts[target.toLowerCase()].pays?.() ?? (answer === '0x' ? 0n : BigInt(answer)));
     } catch (e) {
       if (e.gas) return report(2n);
@@ -105,6 +105,7 @@ export function chain(contracts, { index = [], block = 1000, prices = {} } = {})
     const answer = (r) => {
       calls.push({ url, ...r });
       if (r.method === 'eth_blockNumber') return { id: r.id, result: `0x${(block + 2).toString(16)}` };
+      if (r.method === 'eth_getCode') return { id: r.id, result: r.params[0].toLowerCase() === OWNER ? code : '0x' };
       try {
         return { id: r.id, result: r.params[2] ? probe(r.params[0]) : run(r.params[0]) };
       } catch (e) {

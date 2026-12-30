@@ -28,8 +28,8 @@ const chainOf = (nodes = NODES) => ({
   pools: { [POOL]: 'Aave V3' },
 });
 
-async function check(contracts, { index, fetch, nodes, prices } = {}) {
-  const fake = chain(contracts, { prices, index: index ?? Object.keys(contracts) });
+async function check(contracts, { index, fetch, nodes, prices, code } = {}) {
+  const fake = chain(contracts, { prices, code, index: index ?? Object.keys(contracts) });
   const found = [];
   let info;
   await checkChain(chainOf(nodes), OWNER, {
@@ -132,7 +132,7 @@ describe('vaults', () => {
   });
   it('simulates with the depositor as sender and never sends a transaction', async () => {
     const { calls } = await check({ [CASH]: cash, [VAULT]: vault(1n) });
-    expect(new Set(calls.map((c) => c.method))).toEqual(new Set(['eth_blockNumber', 'eth_call']));
+    expect(new Set(calls.map((c) => c.method))).toEqual(new Set(['eth_blockNumber', 'eth_getCode', 'eth_call']));
     expect(new Set(calls.filter((c) => c.method === 'eth_call').map((c) => c.params[1]))).toEqual(new Set(['0x3e8']));
   });
 });
@@ -183,6 +183,27 @@ describe('Aave-style markets', () => {
 });
 
 describe('a real account and a simulated one', () => {
+  const picky = (accepts) => ({
+    [CASH]: cash,
+    [VAULT]: vault(0n, {
+      redeem: (shares, receiver, owner, from, how) => {
+        if (!accepts({ ...how, from })) revert('not you');
+        return shares / 10n ** 12n;
+      },
+    }),
+  });
+  const verdict = async (contracts, more) => {
+    const {
+      found: [r],
+    } = await check(contracts, more);
+    return [r.verdict, r.why];
+  };
+  const signersOnly = picky(({ origin, from }) => origin.toLowerCase() === from.toLowerCase()); // tx.origin == msg.sender
+  it('knows that a smart contract wallet does not sign for itself', async () => {
+    expect(await verdict(signersOnly)).toEqual(['open', undefined]);
+    expect(await verdict(signersOnly, { code: '0xef0100'.padEnd(48, '1') })).toEqual(['open', undefined]);
+    expect(await verdict(signersOnly, { code: '0x6080' })).toEqual(['shut', undefined]);
+  });
   it('gives no exit more gas than a transaction can have', async () => {
     const { calls } = await check({ [CASH]: cash, [VAULT]: vault(400_000000n) });
     const exits = calls.filter((c) => c.method === 'eth_call' && c.params[0].from);

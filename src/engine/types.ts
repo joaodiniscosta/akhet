@@ -46,6 +46,8 @@ export interface Answers {
 export interface Rpc {
   /** A block a couple behind the tip, so that every node already has it. */
   block(): Promise<number>;
+  /** The code at an address: none for a plain account. */
+  code(address: Address, block: number): Promise<Hex>;
   /** Tries each node in turn, for as long as there are calls that nobody answered. */
   call(calls: Call[], block: number): Promise<Answers>;
   /** Asks nodes other than these the same questions. Returns null if no other node can answer. */

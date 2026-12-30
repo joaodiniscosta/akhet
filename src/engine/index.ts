@@ -4,6 +4,7 @@ import { isDust, positionsOf, reservesOf, tokensOf } from './discover.ts';
 import type { ListState } from './discover.ts';
 import { drill, openings } from './drill.ts';
 import { pricesOf, usd } from './prices.ts';
+import { signerOf } from './probe.ts';
 import { createRpc } from './rpc.ts';
 import type { Address, Chain, Options, Position, Result } from './types.ts';
 
@@ -27,9 +28,10 @@ export async function checkChain(
 ): Promise<void> {
   const rpc = createRpc(chain.nodes, options);
   const block = await rpc.block();
-  const [{ tokens: listed, list }, reserves] = await Promise.all([
+  const [{ tokens: listed, list }, reserves, signer] = await Promise.all([
     tokensOf(chain, owner, options),
     reservesOf(rpc, Object.keys(chain.pools) as Address[], block),
+    signerOf(rpc, owner, block),
   ]);
   const all = await positionsOf(
     rpc,
@@ -51,14 +53,14 @@ export async function checkChain(
     .map((p): Position => ({ ...p, price: prices.get(lower(p.asset)) ?? null }))
     .sort((a, b) => (usd(b, b.value) ?? -1) - (usd(a, a.value) ?? -1));
   onPositions?.(positions, { list, dust: all.length - kept.length, block });
-  const first = await openings(rpc, positions, owner, block);
+  const first = await openings(rpc, positions, owner, block, signer);
   let next = 0;
   const worker = async () => {
     while (next < positions.length) {
       const position = positions[next++];
       let result: Result;
       try {
-        result = await drill(rpc, position, owner, block, first.get(position));
+        result = await drill(rpc, position, owner, block, first.get(position), signer);
       } catch {
         result = { verdict: 'unknown', why: 'node', block };
       }

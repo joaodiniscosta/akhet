@@ -44,9 +44,9 @@ export function exitCall(position: Leaving, owner: Address, amount: bigint): Cal
 }
 
 /** The same exit, run by the probe from the depositor's own address, so the money that arrives can be counted. */
-export function probed(position: Leaving, owner: Address, amount: bigint): Call {
+export function probed(position: Leaving, owner: Address, amount: bigint, signer = owner): Call {
   const { to, data } = exitCall(position, owner, amount);
-  return probedCall(to, data, position.asset, owner);
+  return probedCall(to, data, position.asset, owner, undefined, signer);
 }
 
 /** The most that the contract, or the cash in the market, seems to allow. Zero when there's no telling. */
@@ -62,6 +62,7 @@ export async function openings<P extends Position>(
   positions: P[],
   owner: Address,
   block: number,
+  signer = owner,
   size = 20,
 ): Promise<Map<P, Opening>> {
   const found = new Map<P, Opening>();
@@ -71,7 +72,7 @@ export async function openings<P extends Position>(
     groups.map(async (group) => {
       try {
         const { replies, nodes } = await rpc.call(
-          group.map((p) => probed(p, owner, p.balance)),
+          group.map((p) => probed(p, owner, p.balance, signer)),
           block,
         );
         group.forEach((p, i) => found.set(p, { reply: replies[i], node: nodes[i] }));
@@ -93,9 +94,10 @@ export async function drill(
   owner: Address,
   block: number,
   opening?: Opening,
+  signer = owner,
 ): Promise<Result> {
   const total = position.balance;
-  const attempt = (amount: bigint) => probed(position, owner, amount);
+  const attempt = (amount: bigint) => probed(position, owner, amount, signer);
   const ask = async (): Promise<Opening> => {
     const { replies, nodes } = await rpc.call([attempt(total)], block);
     return { reply: replies[0], node: nodes[0] };
@@ -185,7 +187,7 @@ export async function drill(
   const closed = refusal?.kind === 'paused' || refusal?.kind === 'gate'; // no way out goes round these
   if (position.kind === 'vault' && position.forced && verdict !== 'open' && !closed) {
     // A second way out is worth showing only if it adds something. If it can't be checked, the first answer still stands.
-    forced = await secondExit(rpc, position, owner, block, got).catch(() => null);
+    forced = await secondExit(rpc, position, owner, block, got, signer).catch(() => null);
     if (forced && forced.receive - got < position.value / 1000n) forced = null;
     result.checked += forced?.checked ?? 0;
   }
