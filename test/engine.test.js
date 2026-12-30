@@ -350,6 +350,10 @@ describe('when things go wrong', () => {
       expect(found.map((r) => r.verdict)).toEqual(['open']);
     }
   });
+  it.each(['{"message":"Something went wrong"}', 'null', '[]'])('does not take %s for an empty list', async (body) => {
+    const odd = (f) => (url, init) => (url.includes('/api/v2/') ? Promise.resolve(new Response(body)) : f(url, init));
+    expect((await check(good, { fetch: odd })).info.list).toBe('missing');
+  });
   it('skips leftovers too small to matter', async () => {
     const { found, info } = await check({ [CASH]: cash, [VAULT]: vault(1n, { held: 10n ** 12n }) });
     expect(found).toHaveLength(0);

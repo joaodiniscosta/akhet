@@ -55,6 +55,7 @@ export async function tokensOf(
       if (response.status === 404) break; // an address this chain has never seen
       if (!response.ok) throw new Error(`Index answered ${response.status}`);
       json = (await response.json()) as TokenPage;
+      if (!Array.isArray(json?.items)) throw new Error('The index answered something else');
     } catch {
       return { tokens: [...found], list: found.size ? 'cut' : 'missing' }; // wallets full of spam can be too much for the index
     }
