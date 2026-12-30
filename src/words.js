@@ -8,7 +8,8 @@ export function status(r) {
 /** The reason in a word or two. The full sentence is one click away. */
 export function reason(r) {
   if (r.verdict === 'waiting' || r.verdict === 'open') return '';
-  if (r.verdict === 'unknown') return { disagree: 'Nodes disagree', answer: 'No money arrives' }[r.why] ?? 'Nodes busy';
+  if (r.verdict === 'unknown')
+    return { disagree: 'Nodes disagree', answer: 'No money arrives', gas: 'Too much gas' }[r.why] ?? 'Nodes busy';
   return {
     cash: 'No free cash',
     shortfall: 'Contract fails',
@@ -30,6 +31,7 @@ export function because(p, r) {
     return (
       {
         disagree: 'Two nodes gave different answers for the same block, so neither is shown. Check again in a minute.',
+        gas: 'The withdrawal takes more gas than one transaction can have, so it couldn’t be sent as it is.',
         answer: 'The contract accepts the withdrawal, but no money arrives. It may use a request queue.',
       }[r.why] ??
       'The public nodes didn’t finish the simulation. This says nothing about your deposit. Check again in a minute.'

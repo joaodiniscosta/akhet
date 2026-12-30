@@ -77,7 +77,7 @@ export function createRpc(
             part.map((c) => ({
               method: 'eth_call',
               params: [
-                { to: c.to, data: c.data, ...(c.from && { from: c.from }) },
+                { to: c.to, data: c.data, ...(c.from && { from: c.from }), ...(c.gas && { gas: c.gas }) },
                 block,
                 ...(c.code || c.state ? [overrides(c)] : []),
               ],

@@ -23,6 +23,8 @@ export interface Call {
   /** Code to pretend is at `to`. */
   code?: Hex;
   state?: State;
+  /** The most gas it may use. */
+  gas?: Hex;
   /** Turns the node's reply into the real one. Null means that the node didn't do what it was asked. */
   read?: (reply: Reply) => Reply | null;
 }
@@ -173,8 +175,10 @@ export type Result =
     }
   | {
       verdict: 'unknown';
-      /** The node failed, the contract paid nothing, or two nodes disagree. */
-      why: 'node' | 'answer' | 'disagree';
+      /**
+       * The node failed, the contract paid nothing, two nodes disagree, or the exit takes more gas than a transaction can have.
+       */
+      why: 'node' | 'answer' | 'disagree' | 'gas';
       block: number;
       checked?: number;
       out?: bigint;

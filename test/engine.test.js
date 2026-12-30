@@ -182,6 +182,15 @@ describe('Aave-style markets', () => {
   });
 });
 
+describe('a real account and a simulated one', () => {
+  it('gives no exit more gas than a transaction can have', async () => {
+    const { calls } = await check({ [CASH]: cash, [VAULT]: vault(400_000000n) });
+    const exits = calls.filter((c) => c.method === 'eth_call' && c.params[0].from);
+    expect(exits.length).toBeGreaterThan(10);
+    expect(new Set(exits.map((c) => c.params[0].gas))).toEqual(new Set(['0x1000000']));
+  });
+});
+
 describe('money', () => {
   const vouched = { [FACTORY]: { isVaultV2: (v) => v.toLowerCase() === VAULT } };
   const sum = async (contracts, prices = { [CASH]: 1 }) => {
@@ -279,7 +288,7 @@ describe('when things go wrong', () => {
     const {
       found: [r],
     } = await check({ [CASH]: cash, [VAULT]: vault(0n, { redeem: burnGas }) });
-    expect(r).toMatchObject({ verdict: 'unknown', why: 'node' });
+    expect(r).toMatchObject({ verdict: 'unknown', why: 'gas' });
   });
   it('still checks known markets, straight from the chain, when the token list is down', async () => {
     const FAR = at(0xabcdef123456n);

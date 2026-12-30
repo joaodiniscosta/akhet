@@ -1,5 +1,5 @@
 import { decode, encode } from './abi.ts';
-import { probedCall } from './probe.ts';
+import { GAS, probedCall } from './probe.ts';
 import { readRefusal } from './reasons.ts';
 import { secondExit } from './second.ts';
 import type {
@@ -34,11 +34,12 @@ const VAGUE: RefusalKind[] = ['silent', 'other', 'shortfall'];
 /** The exact call the person would send, with the person as sender. Simulated, never signed or sent. */
 export function exitCall(position: Leaving, owner: Address, amount: bigint): Call {
   if (position.kind === 'vault')
-    return { from: owner, to: position.token, data: encode('redeem', [amount, owner, owner]) };
+    return { from: owner, to: position.token, data: encode('redeem', [amount, owner, owner]), gas: GAS };
   return {
     from: owner,
     to: position.pool,
     data: encode('withdraw', [position.asset, amount === position.balance ? ALL : amount, owner]),
+    gas: GAS,
   };
 }
 
@@ -103,7 +104,8 @@ export async function drill(
   const full = first.reply;
   const result = { block, checked: 1, out: 0n, share: 0, receive: 0n, confirmed: null };
 
-  if (full.status === 'unknown') return { ...result, verdict: 'unknown', why: 'node' };
+  if (full.status === 'unknown')
+    return { ...result, verdict: 'unknown', why: /gas/i.test(full.message ?? '') ? 'gas' : 'node' };
 
   let best = 0n;
   let bestReply: Reply | null = null;
