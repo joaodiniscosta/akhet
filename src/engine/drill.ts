@@ -100,6 +100,7 @@ export async function drill(
 
   let best = 0n;
   let bestReply: Reply | null = null;
+  let bestNode = first.node;
   if (full.status === 'ok') {
     best = total;
     bestReply = full;
@@ -109,13 +110,14 @@ export async function drill(
     for (let round = 0; round < 4 && high - low > PARTS; round++) {
       const step = (high - low) / PARTS;
       const amounts = Array.from({ length: Number(PARTS) - 1 }, (_, i) => low + step * BigInt(i + 1));
-      const { replies } = await rpc.call(amounts.map(attempt), block);
+      const { replies, nodes } = await rpc.call(amounts.map(attempt), block);
       result.checked += replies.length;
       if (replies.some((r) => r.status === 'unknown')) return { ...result, verdict: 'unknown', why: 'node' };
       const last = replies.findLastIndex((r) => r.status === 'ok');
       if (last >= 0) {
         best = amounts[last];
         bestReply = replies[last];
+        bestNode = nodes[last];
       }
       const from = last >= 0 ? amounts[last] : low;
       high = last + 1 < amounts.length ? amounts[last + 1] : high;
@@ -131,7 +133,7 @@ export async function drill(
   const verdict = best === total ? 'open' : share >= 0.0001 ? 'partial' : 'shut';
 
   const questions = [attempt(total), ...(verdict === 'partial' ? [attempt(best)] : [])];
-  const again = await rpc.second(questions, block, [first.node]);
+  const again = await rpc.second(questions, block, [first.node, bestNode]);
   let confirmed: boolean | null = null;
   // A node that couldn't answer hasn't disagreed: it's as if nobody had been asked.
   if (again && again.replies.every((r) => r.status !== 'unknown')) {

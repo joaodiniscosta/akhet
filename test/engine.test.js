@@ -340,6 +340,17 @@ describe('reading replies and names', () => {
     expect((await check(VAULTED, slow)).found[0]).toMatchObject({ verdict: 'open', confirmed: null });
     expect((await check(VAULTED, { ...slow, nodes: three })).found[0]).toMatchObject({ confirmed: true });
   });
+  it('never counts a node as the second opinion on its own answer', async () => {
+    let asked = 0;
+    const leaves = (real) => (u, i) =>
+      u === 'https://one' && i?.body?.includes('"code"') && ++asked > 1
+        ? Promise.resolve(new Response('busy', { status: 503 }))
+        : real(u, i);
+    const {
+      found: [r],
+    } = await check({ [CASH]: cash, [VAULT]: vault(400_000000n) }, { fetch: leaves });
+    expect(r).toMatchObject({ verdict: 'partial', confirmed: null }); // the second node found the amount by itself
+  });
   it('is not taken to the past by one node that is stuck, or lies', async () => {
     const tip = (says) => async (url) => {
       if (says[url] === undefined) throw new Error('offline');
