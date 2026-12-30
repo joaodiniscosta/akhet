@@ -88,6 +88,30 @@ describe('vaults', () => {
     expect(r.verdict).toBe('partial');
     expect(r.share).toBeCloseTo(0.0005, 4);
   });
+  it.each([0.0002, 0.0005, 0.0017, 0.01, 0.37])(
+    'finds the most that leaves, to within a hundredth, when it is %f of the deposit',
+    async (part) => {
+      const free = BigInt(Math.round(1000_000000 * part)) + 7n;
+      const {
+        found: [r],
+      } = await check({ [CASH]: cash, [VAULT]: vault(free) });
+      expect(r.receive).toBeLessThanOrEqual(free);
+      expect(Number(r.receive) / Number(free)).toBeGreaterThan(0.99);
+    },
+  );
+  it('finds an exit with a minimum just under the cash, when the contract says where it is', async () => {
+    const redeem = (shares) => {
+      const wanted = shares / 10n ** 12n;
+      if (wanted > 401_000000n || wanted < 390_000000n) revert('between 390 and 401');
+      return wanted;
+    };
+    const {
+      found: [r],
+    } = await check({ [CASH]: cash, [VAULT]: vault(0n, { redeem, maxRedeem: () => 401n * 10n ** 18n }) });
+    expect(r.verdict).toBe('partial');
+    expect(Number(r.receive)).toBeGreaterThan(400.95e6);
+    expect(Number(r.receive)).toBeLessThan(400.99e6); // interest until it's sent mustn't take it over the cash
+  });
   it('calls an exit shut when only crumbs are left, and still has it confirmed', async () => {
     const {
       found: [r],

@@ -18,6 +18,7 @@ export const abi = parseAbi([
   'function name() view returns (string)',
   'function asset() view returns (address)',
   'function convertToAssets(uint256) view returns (uint256)',
+  'function maxRedeem(address) view returns (uint256)',
   'function redeem(uint256 shares, address receiver, address owner) returns (uint256)',
   'function getReservesList() view returns (address[])',
   'function getReserveData(address) view returns (uint256[10])', // the first ten words, whatever the version

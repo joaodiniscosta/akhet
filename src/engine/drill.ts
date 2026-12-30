@@ -1,4 +1,4 @@
-import { encode } from './abi.ts';
+import { decode, encode } from './abi.ts';
 import { probedCall } from './probe.ts';
 import { readRefusal } from './reasons.ts';
 import { secondExit } from './second.ts';
@@ -46,6 +46,13 @@ export function exitCall(position: Leaving, owner: Address, amount: bigint): Cal
 export function probed(position: Leaving, owner: Address, amount: bigint): Call {
   const { to, data } = exitCall(position, owner, amount);
   return probedCall(to, data, position.asset, owner);
+}
+
+/** The most that the contract, or the cash in the market, seems to allow. Zero when there's no telling. */
+async function limitOf(rpc: Rpc, position: Leaving, owner: Address, block: number): Promise<bigint> {
+  if (position.kind === 'market') return position.cash ?? 0n;
+  const { replies } = await rpc.call([{ to: position.token, data: encode('maxRedeem', [owner]) }], block);
+  return replies[0].status === 'ok' ? (decode('maxRedeem', replies[0].data) ?? 0n) : 0n;
 }
 
 /** Tries every full exit in a few large requests. A batch that fails is left out, and its deposits are asked one by one. */
@@ -107,21 +114,34 @@ export async function drill(
   } else {
     let low = 0n;
     let high = total;
-    for (let round = 0; round < 4 && high - low > PARTS; round++) {
-      const step = (high - low) / PARTS;
-      const amounts = Array.from({ length: Number(PARTS) - 1 }, (_, i) => low + step * BigInt(i + 1));
+    /** Tries some amounts, from the smallest to the largest, and narrows the search to just above the largest that works. */
+    const tryAll = async (amounts: bigint[]) => {
       const { replies, nodes } = await rpc.call(amounts.map(attempt), block);
       result.checked += replies.length;
-      if (replies.some((r) => r.status === 'unknown')) return { ...result, verdict: 'unknown', why: 'node' };
+      if (replies.some((r) => r.status === 'unknown')) return false;
       const last = replies.findLastIndex((r) => r.status === 'ok');
       if (last >= 0) {
-        best = amounts[last];
+        low = best = amounts[last];
         bestReply = replies[last];
         bestNode = nodes[last];
       }
-      const from = last >= 0 ? amounts[last] : low;
-      high = last + 1 < amounts.length ? amounts[last + 1] : high;
-      low = from;
+      high = amounts[last + 1] ?? high;
+      return true;
+    };
+    // What the contract says about itself is only a hint: it's tried like any other amount, and so is a little more.
+    // It's tried from just under, because interest makes the same shares worth more by the time somebody sends them.
+    const hint = await limitOf(rpc, position, owner, block);
+    if (hint > 0n && hint < total) {
+      const near = hint > 20000n ? hint - hint / 20000n : hint;
+      const over = hint + hint / 20000n + 1n;
+      if (!(await tryAll(over < total ? [near, over] : [near]))) return { ...result, verdict: 'unknown', why: 'node' };
+    }
+    // Four rounds find any amount worth showing. When it's a small part of the deposit, more make it exact.
+    const close = () => high - low <= PARTS || (low > 0n && (high - low) * 5000n <= low);
+    for (let round = 0; !close() && round < (low > 0n ? 8 : 4); round++) {
+      const step = (high - low) / PARTS;
+      const amounts = Array.from({ length: Number(PARTS) - 1 }, (_, i) => low + step * BigInt(i + 1));
+      if (!(await tryAll(amounts))) return { ...result, verdict: 'unknown', why: 'node' };
     }
   }
 
