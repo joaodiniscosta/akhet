@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHAINS, createRpc, id, listed, markets, measure } from './measure.mjs';
-import { eventsOf, feed, latest, pack } from './format.mjs';
+import { eventsOf, feed, lastKnown, pack } from './format.mjs';
 
 const [folder = 'data', minutes = '0'] = process.argv.slice(2);
 const read = (name, empty) => {
@@ -83,9 +83,7 @@ async function round(time, blocks, use = rpcs, whole = false) {
 
 const time = Math.floor(Date.now() / 1000);
 const last = history.times.length - 1;
-const before = Object.fromEntries(
-  Object.entries(history.items).map(([key, item]) => [key, latest(item.log, history.times)]),
-);
+const before = lastKnown(history.items);
 const found = await round(time, tips);
 if (!found) throw new Error('Nothing could be measured');
 

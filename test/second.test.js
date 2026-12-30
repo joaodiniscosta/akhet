@@ -3,7 +3,7 @@ import { createRpc } from '../src/engine/rpc.ts';
 import { drill } from '../src/engine/drill.ts';
 import { plan } from '../src/engine/second.ts';
 import { totals } from '../src/engine/totals.ts';
-import { eventsOf, feed, latest, pack, unpack } from '../history/format.mjs';
+import { eventsOf, feed, lastKnown, latest, pack, unpack } from '../history/format.mjs';
 import { OWNER, at, chain, token, vaultV2 } from './fake.js';
 
 const CASH = at(0xca);
@@ -109,6 +109,16 @@ describe('the record', () => {
     expect(text).toContain('Vault &lt;A&gt; on Ethereum');
     expect(text).not.toContain('<A>');
   });
+});
+
+it('reports an exit that closed while no node answered for days', () => {
+  const items = {
+    a: { name: 'A', chain: 1, type: 'v2', log: `${pack({ usual: 3, either: 3 })}.....` },
+    b: { log: '..' },
+  };
+  const before = lastKnown(items);
+  expect(before.b).toBeNull();
+  expect(eventsOf(before, new Map([['a', { usual: 0, either: 0 }]]), items, 1).map((e) => e.kind)).toEqual(['closed']);
 });
 
 describe('the latest answer of an exit', () => {
