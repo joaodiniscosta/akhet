@@ -1,0 +1,49 @@
+name: Audit matrix
+
+# Compares Akhet's answers with exits executed on a local fork. It only reads: no secret, no write access, no deploy.
+on:
+  push:
+    branches: ['audit/**']
+    paths: ['audit/**', '.github/workflows/audit.yml', 'src/engine/**']
+permissions:
+  contents: read
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: { chain: [1, 8453] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+      - name: Get Anvil
+        run: npm i --prefix "$RUNNER_TEMP/anvil" --ignore-scripts @foundry-rs/anvil-linux-amd64@1.7.1
+      - name: Compare
+        run: ANVIL="$RUNNER_TEMP/anvil/node_modules/@foundry-rs/anvil-linux-amd64/bin/anvil" node audit/matrix.mjs ${{ matrix.chain }} matrix-${{ matrix.chain }}.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: matrix-${{ matrix.chain }}
+          path: matrix-*.json
+          if-no-files-found: ignore
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, ref: main }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Compare the published site with main
+        run: |
+          cd dist
+          find . -type f | sort | while read -r f; do
+            curl -sfL "https://joaodiniscosta.github.io/akhet/${f#./}" -o /tmp/live || { echo "MISSING $f"; continue; }
+            cmp -s "$f" /tmp/live && echo "same $f" || echo "DIFFERENT $f"
+          done
+          curl -sI https://joaodiniscosta.github.io/akhet/ | grep -iE 'last-modified|content-security|x-frame|strict'
