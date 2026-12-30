@@ -46,6 +46,10 @@ test('an address is checked, and each deposit says why it can’t leave', async 
   const deposit = page.getByRole('button', { name: '125,000 USDC' });
   await deposit.click();
   await expect(deposit).toHaveAttribute('aria-expanded', 'true');
+  // An address made to look like another shares its first and last characters, so all of it has to be there.
+  const steps = page.locator('.fold.is-open li', { hasText: 'before you sign' });
+  await expect(steps).toContainText(OWNER);
+  await expect(steps).toContainText('isn’t your own wallet');
   await page.getByRole('button', { name: 'Stuck 7' }).click();
   await expect(row(/Gauntlet WETH Prime/)).toHaveCount(0);
 });

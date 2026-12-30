@@ -9,7 +9,7 @@ import { openShare } from './History.jsx';
 import { feedOf, keyOf } from './record.js';
 import { CHAINS, totals } from './engine/index.ts';
 import { usd } from './engine/prices.ts';
-import { amount, dollars, percent, short } from './format.js';
+import { amount, dollars, percent } from './format.js';
 import { because, byHand, reason, status } from './words.js';
 
 const FIRST = 25;
@@ -183,7 +183,10 @@ function Detail({ p, r, owner, past }) {
                   ))}
                 </dl>
               </li>
-              <li>Read what your wallet shows before you sign. The money should go to {short(owner)}.</li>
+              <li>
+                Read what your wallet shows before you sign. The money goes to <code>{owner}</code>. Compare all of it:
+                if that isn’t your own wallet, for example because you opened a link, somebody else would be paid.
+              </li>
             </ol>
           </>
         )}
