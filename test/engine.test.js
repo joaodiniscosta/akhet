@@ -323,6 +323,19 @@ describe('reading replies and names', () => {
     expect(say('not yet')).toContain('“not yet”');
     expect(say('claim at evil.xyz')).toBe('The contract refuses the withdrawal.');
   });
+  it('is not taken to the past by one node that is stuck, or lies', async () => {
+    const three = [...NODES, { url: 'https://three', batch: 1 }];
+    const tip = (says) => async (url) => {
+      if (says[url] === undefined) throw new Error('offline');
+      return new Response(JSON.stringify({ id: 0, result: `0x${says[url].toString(16)}` }));
+    };
+    const block = (one, two, last) =>
+      createRpc(three, { fetch: tip({ 'https://one': one, 'https://two': two, 'https://three': last }) }).block();
+    expect(await block(100, 1002, 1001)).toBe(999);
+    expect(await block(9000, 1002, 1001)).toBe(1000);
+    expect(await block(100, 1002)).toBe(1000);
+    expect(await block(undefined, undefined, 1002)).toBe(1000);
+  });
   it('gives up only after every node has failed', async () => {
     const rpc = createRpc(NODES, { fetch: () => Promise.reject(new Error('no')), pause: 0 });
     await expect(rpc.block()).rejects.toThrow('No node answered');

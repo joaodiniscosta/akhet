@@ -50,13 +50,14 @@ export function createRpc(
   async function post(
     node: Node,
     requests: { method: string; params: unknown[] }[],
+    limit = timeout,
   ): Promise<(NodeReply | undefined)[]> {
     const body = requests.map((r, id) => ({ jsonrpc: '2.0', id, ...r }));
     const response = await fetcher(node.url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body.length === 1 ? body[0] : body),
-      signal: AbortSignal.timeout(timeout),
+      signal: AbortSignal.timeout(limit),
     });
     const json = await response.json();
     const list: (NodeReply | undefined)[] = Array.isArray(json) ? json : [json];
@@ -104,16 +105,21 @@ export function createRpc(
 
   return {
     async block() {
-      for (const node of nodes) {
-        try {
-          const [reply] = await post(node, [{ method: 'eth_blockNumber', params: [] }]);
-          const n = Number(BigInt(reply?.result as string));
-          if (n > 0) return n - 2;
-        } catch {
-          /* next node */
-        }
-      }
-      throw new Error('No node answered');
+      const answers = await Promise.all(
+        nodes.map(async (node) => {
+          try {
+            const [reply] = await post(node, [{ method: 'eth_blockNumber', params: [] }], Math.min(timeout, 5000));
+            return Number(BigInt(reply?.result as string));
+          } catch {
+            return 0;
+          }
+        }),
+      );
+      const tips = answers.filter((n) => n > 0).sort((a, b) => b - a);
+      if (!tips.length) throw new Error('No node answered');
+      // One node alone can't take everybody to the past, where a closed exit was still open: with three answers the
+      // highest and the lowest are left out, and with two the newer one counts. A block that's too new gets no answers.
+      return (tips.length > 2 ? tips[1] : tips[0]) - 2;
     },
     async call(calls, block): Promise<Answers> {
       const at: Hex = `0x${block.toString(16)}`;
