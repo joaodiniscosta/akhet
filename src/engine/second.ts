@@ -179,7 +179,7 @@ export async function secondExit(
         probe: probedCall(position.token, enc('multicall', [calls]), position.asset, owner, position.state),
       };
     };
-    const { replies, node } = await rpc.call(
+    const { replies, nodes } = await rpc.call(
       outs.map((n) => build(n).probe),
       block,
     );
@@ -188,15 +188,17 @@ export async function secondExit(
     if (k >= 0) {
       const receive = arrives(k);
       const chosen = build(outs[k]);
-      const again = await rpc.second([chosen.probe], block, node);
-      if (again && !(again.replies[0].status === 'ok' && again.replies[0].received === receive)) return null;
+      const again = await rpc.second([chosen.probe], block, [nodes[k]]);
+      const said = again?.replies[0];
+      const checked = Boolean(said && said.status !== 'unknown');
+      if (checked && !(said?.status === 'ok' && said.received === receive)) return null;
       return {
         receive,
         cost,
         markets: legs.length,
         calls: chosen.calls,
-        confirmed: again ? true : null,
-        checked: replies.length + (again ? 1 : 0),
+        confirmed: checked ? true : null,
+        checked: replies.length + (checked ? 1 : 0),
       };
     }
     // One broken market sinks the whole plan. Find the ones that work alone, and plan again with those.

@@ -37,17 +37,17 @@ export interface Node {
 
 export interface Answers {
   replies: Reply[];
-  /** The node that gave them. */
-  node: string;
+  /** The node that gave each reply. */
+  nodes: string[];
 }
 
 export interface Rpc {
   /** A block a couple behind the tip, so that every node already has it. */
   block(): Promise<number>;
-  /** Tries each node in turn. Returns the replies and which node gave them. */
+  /** Tries each node in turn, for as long as there are calls that nobody answered. */
   call(calls: Call[], block: number): Promise<Answers>;
-  /** Asks a different node the same question. Returns null if no other node can answer. */
-  second(calls: Call[], block: number, not: string): Promise<Answers | null>;
+  /** Asks nodes other than these the same questions. Returns null if no other node can answer. */
+  second(calls: Call[], block: number, not: string[]): Promise<Answers | null>;
 }
 
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;

@@ -103,6 +103,32 @@ export function createRpc(
     return out;
   }
 
+  /** Asks one node after another. What one couldn't answer, for example because it ran out of time, goes to the next. */
+  async function ask(from: Node[], calls: Call[], block: number): Promise<Answers | null> {
+    const at: Hex = `0x${block.toString(16)}`;
+    const replies: Reply[] = [];
+    const by: string[] = [];
+    let open = calls.map((_, i) => i);
+    for (const node of from) {
+      try {
+        const answers = await callOn(
+          node,
+          open.map((i) => calls[i]),
+          at,
+        );
+        open.forEach((i, k) => {
+          replies[i] = answers[k];
+          by[i] = node.url;
+        });
+        open = open.filter((i) => replies[i].status === 'unknown');
+        if (!open.length) break;
+      } catch {
+        /* next node */
+      }
+    }
+    return Object.keys(by).length === calls.length ? { replies, nodes: by } : null;
+  }
+
   return {
     async block() {
       const answers = await Promise.all(
@@ -122,26 +148,15 @@ export function createRpc(
       return (tips.length > 2 ? tips[1] : tips[0]) - 2;
     },
     async call(calls, block): Promise<Answers> {
-      const at: Hex = `0x${block.toString(16)}`;
-      for (const node of nodes) {
-        try {
-          return { replies: await callOn(node, calls, at), node: node.url };
-        } catch {
-          /* next node */
-        }
-      }
-      throw new Error('No node answered');
+      const answers = await ask(nodes, calls, block);
+      if (!answers) throw new Error('No node answered');
+      return answers;
     },
-    async second(calls, block, not): Promise<Answers | null> {
-      const at: Hex = `0x${block.toString(16)}`;
-      for (const node of nodes.filter((n) => n.url !== not)) {
-        try {
-          return { replies: await callOn(node, calls, at), node: node.url };
-        } catch {
-          /* next node */
-        }
-      }
-      return null;
-    },
+    second: (calls, block, not) =>
+      ask(
+        nodes.filter((n) => !not.includes(n.url)),
+        calls,
+        block,
+      ),
   };
 }

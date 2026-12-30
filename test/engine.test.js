@@ -323,8 +323,24 @@ describe('reading replies and names', () => {
     expect(say('not yet')).toContain('“not yet”');
     expect(say('claim at evil.xyz')).toBe('The contract refuses the withdrawal.');
   });
+  const three = [...NODES, { url: 'https://three', batch: 1 }];
+  const VAULTED = { [CASH]: cash, [VAULT]: vault(10n ** 12n) };
+  const sayFor = (url, message) => (real) => (u, i) => {
+    if (u !== url || !i?.body?.includes('eth_call')) return real(u, i);
+    const body = JSON.parse(i.body);
+    const no = (r) => ({ id: r.id, error: { code: -32000, message } });
+    return Promise.resolve(new Response(JSON.stringify(Array.isArray(body) ? body.map(no) : no(body))));
+  };
+  it.each(['request timed out', 'out of gas'])('asks the next node when one says “%s”', async (message) => {
+    const { found } = await check(VAULTED, { nodes: three, fetch: sayFor('https://one', message) });
+    expect(found.map((r) => [r.verdict, r.confirmed])).toEqual([['open', true]]);
+  });
+  it('does not call a second node that ran out of time a disagreement', async () => {
+    const slow = { fetch: sayFor('https://two', 'request timed out') };
+    expect((await check(VAULTED, slow)).found[0]).toMatchObject({ verdict: 'open', confirmed: null });
+    expect((await check(VAULTED, { ...slow, nodes: three })).found[0]).toMatchObject({ confirmed: true });
+  });
   it('is not taken to the past by one node that is stuck, or lies', async () => {
-    const three = [...NODES, { url: 'https://three', batch: 1 }];
     const tip = (says) => async (url) => {
       if (says[url] === undefined) throw new Error('offline');
       return new Response(JSON.stringify({ id: 0, result: `0x${says[url].toString(16)}` }));

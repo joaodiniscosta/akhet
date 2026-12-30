@@ -62,11 +62,11 @@ export async function openings<P extends Position>(
   await Promise.all(
     groups.map(async (group) => {
       try {
-        const { replies, node } = await rpc.call(
+        const { replies, nodes } = await rpc.call(
           group.map((p) => probed(p, owner, p.balance)),
           block,
         );
-        group.forEach((p, i) => found.set(p, { reply: replies[i], node }));
+        group.forEach((p, i) => found.set(p, { reply: replies[i], node: nodes[i] }));
       } catch {
         /* one by one, then */
       }
@@ -89,8 +89,8 @@ export async function drill(
   const total = position.balance;
   const attempt = (amount: bigint) => probed(position, owner, amount);
   const ask = async (): Promise<Opening> => {
-    const { replies, node } = await rpc.call([attempt(total)], block);
-    return { reply: replies[0], node };
+    const { replies, nodes } = await rpc.call([attempt(total)], block);
+    return { reply: replies[0], node: nodes[0] };
   };
   const first = opening ?? (await ask());
   const full = first.reply;
@@ -131,13 +131,13 @@ export async function drill(
   const verdict = best === total ? 'open' : share >= 0.0001 ? 'partial' : 'shut';
 
   const questions = [attempt(total), ...(verdict === 'partial' ? [attempt(best)] : [])];
-  const again = await rpc.second(questions, block, first.node);
+  const again = await rpc.second(questions, block, [first.node]);
   let confirmed: boolean | null = null;
-  if (again) {
+  // A node that couldn't answer hasn't disagreed: it's as if nobody had been asked.
+  if (again && again.replies.every((r) => r.status !== 'unknown')) {
     const [everything, some] = again.replies;
     confirmed =
       (everything.status === 'ok') === (verdict === 'open') &&
-      everything.status !== 'unknown' &&
       (!some || some.status === 'ok') &&
       (verdict === 'shut' || (some ?? everything).received === receive);
     result.checked += questions.length;
