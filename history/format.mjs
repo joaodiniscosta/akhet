@@ -21,6 +21,9 @@ export const lastKnown = (items) =>
     Object.entries(items).map(([key, { log }]) => [key, unpack([...log].findLast((char) => char !== '.'))]),
   );
 
+/** The nodes for the second measurement: the one that gave the first comes last, so one node can't raise an alert alone. */
+export const secondLook = ([first, ...others]) => [...others, first];
+
 export const NAMES = ['under $10,000', '$10,000', '$100,000', '$1 million', '$10 million'];
 const KEY = 2; // alerts are about the $100,000 exit
 

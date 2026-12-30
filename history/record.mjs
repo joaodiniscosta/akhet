@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHAINS, createRpc, id, listed, markets, measure } from './measure.mjs';
-import { eventsOf, feed, lastKnown, pack } from './format.mjs';
+import { eventsOf, feed, lastKnown, pack, secondLook } from './format.mjs';
 
 const [folder = 'data', minutes = '0'] = process.argv.slice(2);
 const read = (name, empty) => {
@@ -87,14 +87,15 @@ const before = lastKnown(history.items);
 const found = await round(time, tips);
 if (!found) throw new Error('Nothing could be measured');
 
-// An alert goes out only if a new measurement, a few blocks later, says the same.
+// An alert goes out only if a new measurement, a few blocks later and from another node first, says the same.
 const changed = eventsOf(before, found, history.items, time);
 if (last >= 0 && changed.length) {
   const again = new Map();
   for (const c of chains) {
+    const other = createRpc(secondLook(c.nodes), { timeout: 25000, loose: true });
     const mine = targets[c.id].filter((t) => changed.some((e) => e.key === id(c, t.at)));
     if (mine.length)
-      for (const [k, v] of await measure(c, rpcs[c.id], mine, await rpcs[c.id].block(), slots).catch(() => new Map()))
+      for (const [k, v] of await measure(c, other, mine, await other.block(), slots).catch(() => new Map()))
         again.set(k, v);
   }
   const sure = eventsOf(before, again, history.items, time).filter((e) =>

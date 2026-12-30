@@ -3,7 +3,7 @@ import { createRpc } from '../src/engine/rpc.ts';
 import { drill } from '../src/engine/drill.ts';
 import { plan } from '../src/engine/second.ts';
 import { totals } from '../src/engine/totals.ts';
-import { eventsOf, feed, lastKnown, latest, pack, unpack } from '../history/format.mjs';
+import { eventsOf, feed, lastKnown, latest, pack, secondLook, unpack } from '../history/format.mjs';
 import { OWNER, at, chain, token, vaultV2 } from './fake.js';
 
 const CASH = at(0xca);
@@ -111,6 +111,8 @@ describe('the record', () => {
   });
 });
 
+it('has another node make the second measurement before an alert', () =>
+  expect(secondLook(['one', 'two', 'three'])).toEqual(['two', 'three', 'one']));
 it('reports an exit that closed while no node answered for days', () => {
   const items = {
     a: { name: 'A', chain: 1, type: 'v2', log: `${pack({ usual: 3, either: 3 })}.....` },
