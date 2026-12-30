@@ -198,7 +198,13 @@ describe('a real account and a simulated one', () => {
     } = await check(contracts, more);
     return [r.verdict, r.why];
   };
+  const trap = picky(({ plain }) => !plain); // msg.sender.code.length > 0
+  const plainOnly = picky(({ plain }) => plain); // msg.sender.code.length == 0
   const signersOnly = picky(({ origin, from }) => origin.toLowerCase() === from.toLowerCase()); // tx.origin == msg.sender
+  it('does not call an exit open when only the probe is paid', async () =>
+    expect(await verdict(trap)).toEqual(['unknown', 'code']));
+  it('does not call an exit shut when only the probe is refused', async () =>
+    expect(await verdict(plainOnly)).toEqual(['unknown', 'code']));
   it('knows that a smart contract wallet does not sign for itself', async () => {
     expect(await verdict(signersOnly)).toEqual(['open', undefined]);
     expect(await verdict(signersOnly, { code: '0xef0100'.padEnd(48, '1') })).toEqual(['open', undefined]);

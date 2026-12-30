@@ -45,7 +45,7 @@ export function token({ symbol = 'USDC', decimals = 6, balances = {}, ...more } 
 }
 
 export function chain(contracts, { index = [], block = 1000, prices = {}, code = '0x' } = {}) {
-  const run = ({ to, data, from, origin = from }) => {
+  const run = ({ to, data, from, origin = from, probed = false }) => {
     const c = contracts[to.toLowerCase()];
     const special = c?.raw?.(data, from);
     if (special !== undefined) return special;
@@ -63,7 +63,7 @@ export function chain(contracts, { index = [], block = 1000, prices = {}, code =
     }
     if (!c) return '0x';
     if (!c[functionName]) revert();
-    const result = c[functionName](...args, from, { origin });
+    const result = c[functionName](...args, from, { origin, plain: !probed && code === '0x' });
     return typeof result === 'string' && result.startsWith('raw:')
       ? result.slice(4)
       : encodeFunctionResult({ abi, functionName, result });
@@ -76,7 +76,7 @@ export function chain(contracts, { index = [], block = 1000, prices = {}, code =
     const report = (outcome, received = 0n, said = '0x') =>
       encodeFunctionResult({ abi, functionName: 'leave', result: [MARK, outcome, received, said] });
     try {
-      const answer = run({ to: target, data: exit, from: owner, origin });
+      const answer = run({ to: target, data: exit, from: owner, origin, probed: true });
       return report(1n, contracts[target.toLowerCase()].pays?.() ?? (answer === '0x' ? 0n : BigInt(answer)));
     } catch (e) {
       if (e.gas) return report(2n);

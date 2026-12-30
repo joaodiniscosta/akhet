@@ -9,7 +9,10 @@ export function status(r) {
 export function reason(r) {
   if (r.verdict === 'waiting' || r.verdict === 'open') return '';
   if (r.verdict === 'unknown')
-    return { disagree: 'Nodes disagree', answer: 'No money arrives', gas: 'Too much gas' }[r.why] ?? 'Nodes busy';
+    return (
+      { disagree: 'Nodes disagree', answer: 'No money arrives', code: 'Wallets differ', gas: 'Too much gas' }[r.why] ??
+      'Nodes busy'
+    );
   return {
     cash: 'No free cash',
     shortfall: 'Contract fails',
@@ -31,6 +34,7 @@ export function because(p, r) {
     return (
       {
         disagree: 'Two nodes gave different answers for the same block, so neither is shown. Check again in a minute.',
+        code: 'The contract answers a plain account differently from this simulation, so there’s no telling what you would get.',
         gas: 'The withdrawal takes more gas than one transaction can have, so it couldn’t be sent as it is.',
         answer: 'The contract accepts the withdrawal, but no money arrives. It may use a request queue.',
       }[r.why] ??

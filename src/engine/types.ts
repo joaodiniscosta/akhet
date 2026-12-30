@@ -178,9 +178,10 @@ export type Result =
   | {
       verdict: 'unknown';
       /**
-       * The node failed, the contract paid nothing, two nodes disagree, or the exit takes more gas than a transaction can have.
+       * The node failed, the contract paid nothing, two nodes disagree, the contract answers a plain account
+       * differently from the probe, or the exit takes more gas than a transaction can have.
        */
-      why: 'node' | 'answer' | 'disagree' | 'gas';
+      why: 'node' | 'answer' | 'disagree' | 'code' | 'gas';
       block: number;
       checked?: number;
       out?: bigint;

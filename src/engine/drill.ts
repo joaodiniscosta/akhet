@@ -17,8 +17,10 @@ import type {
 
 /** What it takes to leave: the price and the names don't matter. */
 type Leaving =
-  | Pick<VaultPosition, 'kind' | 'token' | 'asset' | 'balance' | 'value' | 'forced'>
-  | Pick<MarketPosition, 'kind' | 'token' | 'asset' | 'balance' | 'value' | 'pool' | 'cash'>;
+  | (Pick<VaultPosition, 'kind' | 'token' | 'asset' | 'balance' | 'value' | 'forced'> &
+      Partial<Pick<Position, 'known'>>)
+  | (Pick<MarketPosition, 'kind' | 'token' | 'asset' | 'balance' | 'value' | 'pool' | 'cash'> &
+      Partial<Pick<Position, 'known'>>);
 
 /** The answer to a full exit, and the node that gave it. */
 export interface Opening {
@@ -155,6 +157,19 @@ export async function drill(
 
   const share = Number((best * 1000000n) / total) / 1000000;
   const verdict = best === total ? 'open' : share >= 0.0001 ? 'partial' : 'shut';
+
+  // The probe is code at the depositor's address, and a contract can tell. A plain account has none, so what it would
+  // hear is asked too, without counting: a trap pays only the probe, and some exits are only for plain accounts.
+  if (signer === owner && (verdict !== 'open' || !position.known)) {
+    const { replies } = await rpc.call(
+      [total, ...(verdict === 'partial' ? [best] : [])].map((n) => exitCall(position, owner, n)),
+      block,
+    );
+    result.checked += replies.length;
+    if (replies.some((r) => r.status === 'unknown')) return { ...result, verdict: 'unknown', why: 'node' };
+    if (replies.some((r, i) => (r.status === 'ok') !== (verdict === 'open' || i === 1)))
+      return { ...result, verdict: 'unknown', why: 'code' };
+  }
 
   const questions = [attempt(total), ...(verdict === 'partial' ? [attempt(best)] : [])];
   const again = await rpc.second(questions, block, [first.node, bestNode]);
