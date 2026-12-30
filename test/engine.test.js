@@ -1,4 +1,4 @@
-import { because } from '../src/words.js';
+import { because, reason } from '../src/words.js';
 import { describe, expect, it } from 'vitest';
 import { checkChain } from '../src/engine/index.ts';
 import { createRpc, readReply } from '../src/engine/rpc.ts';
@@ -237,6 +237,14 @@ describe('money', () => {
       found: [r],
     } = await check({ [CASH]: cash, [VAULT]: vault(10n ** 12n, { pays: () => 7_000000n }) });
     expect(r).toMatchObject({ verdict: 'open', receive: 7_000000n });
+  });
+  it('does not hide what a full exit loses on the way', async () => {
+    const lossy = { [CASH]: cash, [VAULT]: vault(10n ** 12n, { pays: () => 900_000000n }), ...vouched };
+    expect(await sum(lossy)).toMatchObject({ free: 900, all: 1000, lost: 100 });
+    const {
+      found: [r],
+    } = await check({ [CASH]: cash, [VAULT]: lossy[VAULT] });
+    expect(reason(r, r)).toBe('10% less arrives');
   });
   it('leaves out millions that an unknown contract only claims to hold', async () => {
     const fake = vault(-1n, { held: 10n ** 12n * 10n ** 18n });

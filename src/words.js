@@ -5,9 +5,13 @@ export function status(r) {
   return { open: 'All', partial: percent(r.share), shut: 'None', unknown: 'No answer', waiting: 'Testing' }[r.verdict];
 }
 
+/** How much less arrives than the deposit is said to be worth, in hundredths. */
+const lostPart = (p, r) => (r.receive < p.value ? Number(((p.value - r.receive) * 10000n) / p.value) / 100 : 0);
+
 /** The reason in a word or two. The full sentence is one click away. */
-export function reason(r) {
-  if (r.verdict === 'waiting' || r.verdict === 'open') return '';
+export function reason(r, p) {
+  if (r.verdict === 'open') return lostPart(p, r) >= 0.1 ? `${lostPart(p, r)}% less arrives` : '';
+  if (r.verdict === 'waiting') return '';
   if (r.verdict === 'unknown')
     return (
       { disagree: 'Nodes disagree', answer: 'No money arrives', code: 'Wallets differ', gas: 'Too much gas' }[r.why] ??
@@ -42,7 +46,7 @@ export function because(p, r) {
     );
   }
   if (r.verdict === 'open') {
-    const lost = r.receive < p.value ? Number(((p.value - r.receive) * 10000n) / p.value) / 100 : 0;
+    const lost = lostPart(p, r);
     return lost >= 0.1
       ? `The full withdrawal works, but ${lost}% less arrives than the ${p.kind} says the deposit is worth.`
       : 'The full withdrawal works at this block.';

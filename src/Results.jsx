@@ -29,7 +29,7 @@ const isStuck = (x) => isLimited(x) && left(x.p, x.r) > 0n;
 const secondShare = (p, r) =>
   r.forced ? Math.max(0, Math.min(1, Number((taken(r) * 10000n) / p.value) / 10000) - (r.share ?? 0)) : 0;
 const why = (p, r) =>
-  r.forced ? `Second way: ${percent(Math.min(1, Number((taken(r) * 10000n) / p.value) / 10000))}` : reason(r);
+  r.forced ? `Second way: ${percent(Math.min(1, Number((taken(r) * 10000n) / p.value) / 10000))}` : reason(r, p);
 
 function Second({ p, r }) {
   const { forced } = r;
@@ -406,7 +406,11 @@ export default function Results({ owner, asked, chains, positions, busy, record,
             items={[
               ['Could leave', ready && sum.counted ? dollars(sum.free) : '–'],
               ...(sum.second > 0 ? [['Second way out', `+${dollars(sum.second)}`]] : []),
-              ['Would stay', ready && sum.counted ? dollars(Math.max(0, sum.all - sum.free - sum.second)) : '–'],
+              ...(sum.lost > 0 ? [['Lost on the way out', dollars(sum.lost)]] : []),
+              [
+                'Would stay',
+                ready && sum.counted ? dollars(Math.max(0, sum.all - sum.free - sum.second - sum.lost)) : '–',
+              ],
               ['Share', ready && sum.counted ? percent(sum.all ? sum.free / sum.all : 1) : '–'],
               ['Deposits', ready ? listed.length : '–'],
               ['Stuck', ready ? stuck.length : '–'],
