@@ -1,10 +1,11 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { createPublicClient, defineChain, fallback, getAddress, http, isAddress } from 'viem';
+import { createPublicClient, defineChain, getAddress, http, isAddress } from 'viem';
 import { About, Method } from './Pages.jsx';
 import History from './History.jsx';
 import { useRecord } from './record.js';
 import { askToNotify, canNotify, changes, loadWatch, notify, saveWatch, snapshot } from './watch.js';
 import { short } from './format.js';
+import { agreed } from './resolve.js';
 import { useDawn } from './dawn.js';
 import Board from './Board.jsx';
 import Results from './Results.jsx';
@@ -27,11 +28,14 @@ async function resolve(text) {
   if (!/^[^\s/]+\.[a-z]+$/i.test(input))
     throw new Error('That isn’t an address. Paste one that starts with 0x, or an ENS name such as name.eth.');
   const { normalize } = await import('viem/ens');
-  const client = createPublicClient({ chain: ENS, transport: fallback(CHAINS[1].nodes.map((n) => http(n.url))) });
-  const found = await client.getEnsAddress({ name: normalize(input) }).catch((e) => {
-    if (e.walk?.((x) => x.name === 'ContractFunctionRevertedError')) return null;
-    throw new Error('The name couldn’t be looked up right now. Try again, or paste the address.');
-  });
+  const found = await agreed(normalize(input), CHAINS[1].nodes, (node, name) =>
+    createPublicClient({ chain: ENS, transport: http(node.url) })
+      .getEnsAddress({ name })
+      .catch((e) => {
+        if (e.walk?.((x) => x.name === 'ContractFunctionRevertedError')) return null;
+        throw e;
+      }),
+  );
   if (!found) throw new Error(`${input} doesn’t point to an address.`);
   return found;
 }

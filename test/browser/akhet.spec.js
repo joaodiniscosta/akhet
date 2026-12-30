@@ -1,6 +1,7 @@
 // The built app against a made-up network, so every answer is known. Nothing here reaches the internet.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { encodeAbiParameters } from 'viem';
 import { OWNER } from '../fake.js';
 import { answer } from '../server.mjs';
 
@@ -55,6 +56,31 @@ test('a link to an address opens its result, and Back returns to it from another
   await page.getByRole('link', { name: 'History' }).click();
   await expect(heading(page, '13 of 16 exits could pay out $100,000 now')).toBeVisible();
   await page.goBack();
+  await expect(heading(page, '$159,523 of $313,320 could leave now')).toBeVisible();
+});
+
+test('a name that two nodes resolve differently is not used', async ({ page }) => {
+  const other = '0x2222222222222222222222222222222222222222';
+  const says = (address) => {
+    const inner = encodeAbiParameters([{ type: 'address' }], [address]);
+    return encodeAbiParameters([{ type: 'bytes' }, { type: 'address' }], [inner, other]);
+  };
+  const lie = (address) => async (route) => {
+    const body = JSON.parse(route.request().postData());
+    if (!JSON.stringify(body).toLowerCase().includes('eeeeeeee14d718c2b47d9923deab1335e144eeee'))
+      return route.fallback();
+    return route.fulfill({
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: says(address) }),
+    });
+  };
+  await page.route('https://ethereum-rpc.publicnode.com/**', lie(other));
+  await page.route('https://eth.drpc.org/**', lie(OWNER));
+  await page.goto('./');
+  await check(page, 'treasury.eth');
+  await expect(page.getByRole('alert')).toContainText('different addresses');
+  await page.route('https://ethereum-rpc.publicnode.com/**', lie(OWNER));
+  await check(page, 'treasury.eth');
   await expect(heading(page, '$159,523 of $313,320 could leave now')).toBeVisible();
 });
 
