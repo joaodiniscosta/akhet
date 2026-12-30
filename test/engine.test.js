@@ -375,6 +375,14 @@ describe('reading replies and names', () => {
     expect(tidy('Steakhouse\u202e  USDC')).toBe('Steakhouse USDC');
     expect(tidy('x'.repeat(80))).toHaveLength(48);
   });
+  it.each(['Help at t.me/desk', 'free.gg', 'evil．com', 'evil。com', 'rewards.money'])(
+    'leaves out the link in “%s”',
+    (name) => expect(tidy(name)).toBe(''),
+  );
+  it.each(['Re7 wstETH v1.1', 'USDC.e', 'Gauntlet USDC Prime', 'f(x) Protocol', 'USD0++', 'St. Louis'])(
+    'keeps the name “%s”',
+    (name) => expect(tidy(name)).toBe(name),
+  );
   it('reads old and new refusal formats', () => {
     expect(readRefusal('0x6679996d').kind).toBe('debt');
     expect(readRefusal('0x').kind).toBe('silent');

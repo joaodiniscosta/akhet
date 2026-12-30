@@ -26,7 +26,8 @@ export function tidy(text: unknown, max = 48): string {
     .replace(/[\p{C}\u2028\u2029]/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (/https?:|www\.|\.(com|io|org|net|xyz|app|fi|finance)\b|claim|visit/i.test(plain)) return '';
+  // Written in other letters, a dot can look like a dot and be something else: NFKC turns those into the plain one.
+  if (/https?:|www\.|\w[.。][a-z]{2,}|claim|visit/i.test(plain.normalize('NFKC'))) return '';
   return plain.length > max ? `${plain.slice(0, max - 1)}…` : plain;
 }
 
