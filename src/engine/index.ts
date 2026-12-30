@@ -5,7 +5,7 @@ import type { ListState } from './discover.ts';
 import { drill, openings } from './drill.ts';
 import { pricesOf, usd } from './prices.ts';
 import { signerOf } from './probe.ts';
-import { createRpc } from './rpc.ts';
+import { createRpc, paired } from './rpc.ts';
 import type { Address, Chain, Options, Position, Result } from './types.ts';
 
 export { CHAINS };
@@ -14,7 +14,10 @@ export { marketBoard } from './board.ts';
 
 export interface Watcher {
   /** Called once, with every deposit found, before any of them is tested. */
-  onPositions?: (positions: Position[], about: { list: ListState; dust: number; block: number }) => void;
+  onPositions?: (
+    positions: Position[],
+    about: { list: ListState; disputed: number; dust: number; block: number },
+  ) => void;
   /** Called as each test ends. */
   onResult?: (position: Position, result: Result) => void;
   options?: Options;
@@ -27,14 +30,15 @@ export async function checkChain(
   { onPositions, onResult, options }: Watcher = {},
 ): Promise<void> {
   const rpc = createRpc(chain.nodes, options);
+  const sure = paired(rpc);
   const block = await rpc.block();
   const [{ tokens: listed, list }, reserves, signer] = await Promise.all([
     tokensOf(chain, owner, options),
-    reservesOf(rpc, Object.keys(chain.pools) as Address[], block),
+    reservesOf(sure, Object.keys(chain.pools) as Address[], block),
     signerOf(rpc, owner, block),
   ]);
   const all = await positionsOf(
-    rpc,
+    sure,
     chain,
     owner,
     [...new Set([...listed, ...reserves.map((r) => r.receipt)])],
@@ -43,7 +47,7 @@ export async function checkChain(
   );
   const kept = all.filter((p) => !isDust(p));
   const prices = await pricesOf(
-    rpc,
+    sure,
     chain,
     kept.map((p) => p.asset),
     block,
@@ -52,7 +56,7 @@ export async function checkChain(
   const positions = kept
     .map((p): Position => ({ ...p, price: prices.get(lower(p.asset)) ?? null }))
     .sort((a, b) => (usd(b, b.value) ?? -1) - (usd(a, a.value) ?? -1));
-  onPositions?.(positions, { list, dust: all.length - kept.length, block });
+  onPositions?.(positions, { list, disputed: sure.disputed, dust: all.length - kept.length, block });
   const first = await openings(rpc, positions, owner, block, signer);
   let next = 0;
   const worker = async () => {

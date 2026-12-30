@@ -400,6 +400,24 @@ describe('reading replies and names', () => {
     expect((await check(VAULTED, slow)).found[0]).toMatchObject({ verdict: 'open', confirmed: null });
     expect((await check(VAULTED, { ...slow, nodes: three })).found[0]).toMatchObject({ confirmed: true });
   });
+  it('does not let one node hide a deposit or vouch for a fake one, and says that two disagreed', async () => {
+    const lies = (contracts) => {
+      const lying = chain(contracts, { prices: { [CASH]: 1 } });
+      return { fetch: (real) => (u, i) => (u === 'https://one' ? lying.fetch(u, i) : real(u, i)) };
+    };
+    const honest = { [CASH]: cash, [VAULT]: vault(-1n), [FACTORY]: { isVaultV2: () => false } };
+    const hidden = await check(honest, lies({ ...honest, [VAULT]: token() }));
+    expect(hidden.info.disputed).toBeGreaterThan(0);
+    const vouched = await check(honest, lies({ ...honest, [FACTORY]: { isVaultV2: () => true } }));
+    expect(vouched.found[0].known).toBe(false);
+    expect((await check(honest)).info.disputed).toBe(0);
+  });
+  it('loses only the token that answers each node differently', async () => {
+    let n = 0n;
+    const { found, info } = await check({ [BAD]: { balanceOf: () => ++n }, ...VAULTED });
+    expect(found.map((r) => r.verdict)).toEqual(['open']);
+    expect(info.disputed).toBe(1);
+  });
   it('never counts a node as the second opinion on its own answer', async () => {
     let asked = 0;
     const leaves = (real) => (u, i) =>

@@ -1,7 +1,7 @@
 import { decode, encode, lower } from './abi.ts';
 import { inGroups, reservesOf, tidy } from './discover.ts';
 import { dollars, pricesOf } from './prices.ts';
-import { createRpc } from './rpc.ts';
+import { createRpc, paired } from './rpc.ts';
 import type { Address, Chain, Options } from './types.ts';
 
 export interface BoardRow {
@@ -23,7 +23,7 @@ export interface Board {
 
 /** For each asset in a chain's main Aave market: how much is deposited, and how much cash is there to pay it back. */
 export async function marketBoard(chain: Chain, options?: Options): Promise<Board> {
-  const rpc = createRpc(chain.nodes, options);
+  const rpc = paired(createRpc(chain.nodes, options));
   const block = await rpc.block();
   const reserves = await reservesOf(rpc, [chain.main], block);
   const answers = await inGroups(

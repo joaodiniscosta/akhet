@@ -288,7 +288,8 @@ export default function Results({ owner, asked, chains, positions, busy, record,
   const failed = names(chains, (c) => c.status === 'failed');
   const cut = names(chains, (c) => c.list === 'cut');
   const missing = names(chains, (c) => c.list === 'missing');
-  const whole = !failed && !cut && !missing;
+  const disputed = names(chains, (c) => c.disputed > 0);
+  const whole = !failed && !cut && !missing && !disputed;
   const sum = totals(listed);
   // The order depends only on what's known before the tests: recognised first, then the largest. Results never move a row.
   const order = useMemo(
@@ -378,6 +379,12 @@ export default function Results({ owner, asked, chains, positions, busy, record,
       {failed && ready && (
         <p className="caution">
           {failed} couldn’t be checked, because the public nodes didn’t answer. Check again in a minute.
+        </p>
+      )}
+      {disputed && ready && (
+        <p className="caution">
+          Two nodes disagreed about something this address holds on {disputed}, so that was left out. A strange token
+          can cause it, and so can a faulty node. Check again in a minute.
         </p>
       )}
       {cut && ready && (

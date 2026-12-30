@@ -1,5 +1,6 @@
 import { decode, encode, lower } from './abi.ts';
 import { MULTICALL } from './chains.ts';
+import type { Paired } from './rpc.ts';
 import type {
   Address,
   Chain,
@@ -94,8 +95,15 @@ export async function reservesOf(rpc: Rpc, pools: Address[], block: number): Pro
   });
 }
 
-/** Many reads in one call. A hostile token can burn all the gas, so a failed group is split until it is alone. */
-export async function readMany(rpc: Rpc, reads: Read[], block: number): Promise<(Hex | undefined)[]> {
+/**
+ * Many reads in one call. A hostile token can burn all the gas, so a failed group is split until it is alone.
+ * Undefined where the contract had no answer, and null where the node had none.
+ */
+export async function readMany(
+  rpc: Pick<Rpc, 'call'>,
+  reads: Read[],
+  block: number,
+): Promise<(Hex | undefined | null)[]> {
   if (!reads.length) return [];
   const data = encode('aggregate3', [reads.map((r) => ({ target: r.to, allowFailure: true, callData: r.data }))]);
   const {
@@ -103,16 +111,34 @@ export async function readMany(rpc: Rpc, reads: Read[], block: number): Promise<
   } = await rpc.call([{ to: MULTICALL, data }], block);
   const results = reply.status === 'ok' ? decode('aggregate3', reply.data) : undefined;
   if (results) return results.map((r) => (r.success ? r.returnData : undefined));
-  if (reads.length === 1) return [undefined];
+  if (reads.length === 1) return [reply.status === 'unknown' ? null : undefined];
   const half = Math.ceil(reads.length / 2);
   return [...(await readMany(rpc, reads.slice(0, half), block)), ...(await readMany(rpc, reads.slice(half), block))];
 }
 
-/** Answers in the order of the questions. Undefined where the contract had none. */
-export async function inGroups(rpc: Rpc, reads: Read[], block: number, size = 120): Promise<(Hex | undefined)[]> {
+/**
+ * Answers in the order of the questions. Undefined where the contract had none, or where two nodes disagree: a node can
+ * lie, and a hostile token can tell nodes apart, so each answer is compared alone and only the disputed ones are lost.
+ */
+export async function inGroups(
+  rpc: Rpc | Paired,
+  reads: Read[],
+  block: number,
+  size = 120,
+): Promise<(Hex | undefined)[]> {
   const groups: Read[][] = [];
   for (let i = 0; i < reads.length; i += size) groups.push(reads.slice(i, i + size));
-  return (await Promise.all(groups.map((g) => readMany(rpc, g, block)))).flat();
+  const all = async (from: Pick<Rpc, 'call'>) =>
+    (await Promise.all(groups.map((g) => readMany(from, g, block)))).flat();
+  const answers = await all(rpc);
+  if (!('other' in rpc)) return answers.map((a) => a ?? undefined);
+  const again = await all(rpc.other).catch(() => null); // no second node was free
+  return answers.map((answer, i) => {
+    if (answer === null) return undefined;
+    if (!again || again[i] === null || again[i] === answer) return answer;
+    rpc.disputed += 1;
+    return undefined;
+  });
 }
 
 /** A position before anybody has looked up a price. */

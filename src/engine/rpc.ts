@@ -28,6 +28,33 @@ export function readReply(reply: unknown): Reply | null {
   return null;
 }
 
+/** A client for reading what an address holds, where one node's word isn't enough. */
+export interface Paired extends Rpc {
+  /** The same questions, for nodes that haven't answered yet. */
+  other: Pick<Rpc, 'call'>;
+  /** How many answers two nodes disagreed on. Nobody's answer is used for those. */
+  disputed: number;
+}
+export function paired(rpc: Rpc): Paired {
+  const used = new Set<string>();
+  return {
+    ...rpc,
+    disputed: 0,
+    async call(calls, block) {
+      const answers = await rpc.call(calls, block);
+      answers.nodes.forEach((n) => used.add(n));
+      return answers;
+    },
+    other: {
+      async call(calls, block) {
+        const answers = await rpc.second(calls, block, [...used]);
+        if (!answers) throw new Error('No other node answered');
+        return answers;
+      },
+    },
+  };
+}
+
 /** What the node should pretend for this one call: code at the caller's address, or values in a contract's storage. */
 function overrides({ to, code, state = {} }: Call) {
   const out: Record<Address, { code?: Hex; stateDiff?: Record<Hex, Hex> }> = {};
