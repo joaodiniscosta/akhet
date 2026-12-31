@@ -26,6 +26,8 @@ export interface Call {
   /** The most gas it may use, and what the sender would pay for it. The money for that is pretended too. */
   gas?: Hex;
   gasPrice?: Hex;
+  /** Many questions in one. Out of gas means that one of them burns it, so they're asked in halves, not to another node. */
+  many?: boolean;
   /** Turns the node's reply into the real one. Null means that the node didn't do what it was asked. */
   read?: (reply: Reply) => Reply | null;
 }

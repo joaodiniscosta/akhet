@@ -159,7 +159,10 @@ export function createRpc(
           replies[i] = answers[k];
           by[i] = node.url;
         });
-        open = open.filter((i) => replies[i].status === 'unknown');
+        open = open.filter((i) => {
+          const reply = replies[i];
+          return reply.status === 'unknown' && !(calls[i].many && /gas/i.test(reply.message ?? ''));
+        });
         if (!open.length) break;
       } catch {
         /* next node */

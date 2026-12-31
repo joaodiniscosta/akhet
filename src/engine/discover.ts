@@ -135,12 +135,13 @@ export async function readMany(
   const data = encode('aggregate3', [reads.map((r) => ({ target: r.to, allowFailure: true, callData: r.data }))]);
   const {
     replies: [reply],
-  } = await rpc.call([{ to: MULTICALL, data }], block);
+  } = await rpc.call([{ to: MULTICALL, data, many: reads.length > 1 }], block);
   const results = reply.status === 'ok' ? decode('aggregate3', reply.data) : undefined;
   if (results) return results.map((r) => (r.success ? r.returnData : undefined));
   if (reads.length === 1) return [reply.status === 'unknown' ? null : undefined];
   const half = Math.ceil(reads.length / 2);
-  return [...(await readMany(rpc, reads.slice(0, half), block)), ...(await readMany(rpc, reads.slice(half), block))];
+  const halves = [reads.slice(0, half), reads.slice(half)];
+  return (await Promise.all(halves.map((h) => readMany(rpc, h, block)))).flat();
 }
 
 /**
@@ -153,18 +154,22 @@ export async function inGroups(
   block: number,
   size = 120,
 ): Promise<(Hex | undefined)[]> {
-  const groups: Read[][] = [];
-  for (let i = 0; i < reads.length; i += size) groups.push(reads.slice(i, i + size));
-  const all = async (from: Pick<Rpc, 'call'>) =>
-    (await Promise.all(groups.map((g) => readMany(from, g, block)))).flat();
-  const answers = await all(rpc);
+  const all = async (from: Pick<Rpc, 'call'>, wanted: Read[]) => {
+    const groups: Read[][] = [];
+    for (let i = 0; i < wanted.length; i += size) groups.push(wanted.slice(i, i + size));
+    return (await Promise.all(groups.map((g) => readMany(from, g, block)))).flat();
+  };
+  const answers = await all(rpc, reads);
   if (!('other' in rpc)) return answers.map((a) => a ?? undefined);
-  const again = reads.length ? await all(rpc.other).catch(() => null) : [];
-  // No second node was free. A token that no node can read says nothing about the nodes.
-  if (!again || again.some((a, i) => a === null && answers[i] !== null)) rpc.alone = true;
-  return answers.map((answer, i) => {
+  // What no node could read, such as a token that burns all the gas, has nothing to compare and would only slow it down.
+  const read = reads.filter((_, i) => answers[i] !== null);
+  const again = read.length ? await all(rpc.other, read).catch(() => null) : [];
+  if (!again || again.includes(null)) rpc.alone = true; // no second node was free
+  let next = 0;
+  return answers.map((answer) => {
     if (answer === null) return undefined;
-    if (!again || again[i] === null || again[i] === answer) return answer;
+    const other = again?.[next++];
+    if (!again || other === null || other === answer) return answer;
     rpc.disputed += 1;
     return undefined;
   });

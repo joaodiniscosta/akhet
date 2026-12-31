@@ -569,6 +569,24 @@ describe('reading replies and names', () => {
     const hides = (real) => (u, i) => (u === 'https://one' ? lying.fetch(u, i) : real(u, i));
     expect((await check(honest, { fetch: hides })).info.disputed).toBeGreaterThan(0);
   });
+  it('is not slowed down much by a wallet full of tokens that burn all the gas', async () => {
+    const tokens = Array.from({ length: 250 }, (_, i) => [
+      at(0x1000 + i),
+      i % 31 === 5 ? { balanceOf: burnGas } : token({ symbol: `S${i}` }),
+    ]);
+    let [waiting, waves, asked] = [0, 0, 0];
+    const slow = (real) => async (u, i) => {
+      asked += 1;
+      if (!waiting++) waves += 1; // everything before it had ended, so this one was in a queue
+      await new Promise((r) => setTimeout(r, 3));
+      waiting -= 1;
+      return real(u, i);
+    };
+    const { info } = await check(Object.fromEntries(tokens), { nodes: three, fetch: slow });
+    expect(info).toMatchObject({ alone: false, disputed: 0 });
+    expect(asked).toBeLessThan(150); // 358 when each one went to every node, twice
+    expect(waves).toBeLessThan(30); // 178 when they went one after another
+  });
   it('loses only the token that answers each node differently', async () => {
     let n = 0n;
     const { found, info } = await check({ [BAD]: { balanceOf: () => ++n }, ...VAULTED });
