@@ -219,6 +219,16 @@ describe('a real account and a simulated one', () => {
         : real(u, i);
     await expect(check(signersOnly, { code: '0x6080', fetch: lie })).rejects.toThrow('disagree');
   });
+  it('does not call an exit open when a smart contract wallet’s own code is refused', async () => {
+    const trapForProbe = picky(({ probed }) => probed); // msg.sender.codehash is the probe's
+    expect(await verdict(trapForProbe, { code: '0x6080' })).toEqual(['unknown', 'code']);
+    expect(
+      await verdict(
+        picky(() => true),
+        { code: '0x6080' },
+      ),
+    ).toEqual(['open', undefined]);
+  });
   it('gives no exit more gas than a transaction can have', async () => {
     const { calls } = await check({ [CASH]: cash, [VAULT]: vault(400_000000n) });
     const exits = calls.filter((c) => c.method === 'eth_call' && c.params[0].from);

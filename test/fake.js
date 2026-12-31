@@ -63,7 +63,7 @@ export function chain(contracts, { index = [], block = 1000, prices = {}, code =
     }
     if (!c) return '0x';
     if (!c[functionName]) revert();
-    const result = c[functionName](...args, from, { origin, gasPrice, plain: !probed && code === '0x' });
+    const result = c[functionName](...args, from, { origin, gasPrice, plain: !probed && code === '0x', probed });
     return typeof result === 'string' && result.startsWith('raw:')
       ? result.slice(4)
       : encodeFunctionResult({ abi, functionName, result });

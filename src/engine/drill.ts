@@ -167,15 +167,21 @@ export async function drill(
 
   // The probe is code at the depositor's address, and a contract can tell. A plain account has none, so what it would
   // hear is asked too, without counting: a trap pays only the probe, and some exits are only for plain accounts.
-  if (signer === owner && (verdict !== 'open' || !position.known)) {
+  // A smart contract wallet has its own code, and a trap can tell that from the probe's. It can't sign for itself, so
+  // there only a refusal counts: being paid could be thanks to this simulation making it the signer.
+  const plain = signer === owner;
+  if (plain ? verdict !== 'open' || !position.known : verdict !== 'shut' && !position.known) {
     const { replies } = await rpc.call(
       [total, ...(verdict === 'partial' ? [best] : [])].map((n) => exitCall(position, owner, n)),
       block,
     );
     result.checked += replies.length;
     if (replies.some((r) => r.status === 'unknown')) return { ...result, verdict: 'unknown', why: 'node' };
-    if (replies.some((r, i) => (r.status === 'ok') !== (verdict === 'open' || i === 1)))
-      return { ...result, verdict: 'unknown', why: 'code' };
+    const differs = (r: Reply, i: number) => {
+      const paid = verdict === 'open' || i === 1;
+      return paid ? r.status !== 'ok' : plain && r.status === 'ok';
+    };
+    if (replies.some(differs)) return { ...result, verdict: 'unknown', why: 'code' };
   }
 
   const questions = [attempt(total), ...(verdict === 'partial' ? [attempt(best)] : [])];
