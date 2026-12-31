@@ -28,3 +28,10 @@ contract Deep {
     function redeem(uint256 depth, address, address) external returns (uint256) { this.go(depth); return 0; }
     function go(uint256 depth) external { while (depth == 0) {} this.go(depth - 1); }
 }
+
+/// Pays a seventh less than asked, and says it paid a lot more.
+contract Vague {
+    Coin public coin;
+    function set(Coin c) external { coin = c; }
+    function redeem(uint256 n, address to, address) external returns (uint256) { coin.transfer(to, n - n / 7); return n * 3; }
+}
