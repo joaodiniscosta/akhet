@@ -31,7 +31,7 @@ const secondShare = (p, r) =>
 const why = (p, r) =>
   r.forced ? `Second way: ${percent(Math.min(1, Number((taken(r) * 10000n) / p.value) / 10000))}` : reason(r, p);
 
-function Second({ p, r }) {
+function Second({ p, r, owner }) {
   const { forced } = r;
   const chain = CHAINS[p.chain];
   return (
@@ -69,8 +69,9 @@ function Second({ p, r }) {
           <Copy value={`[${forced.calls.map((c) => `"${c}"`).join(',')}]`}>Copy the call</Copy>
         </li>
         <li>
-          Check again right before you sign, because these amounts are only good for a short while. Your wallet should
-          show the money coming to you.
+          Check again right before you sign, because these amounts are only good for minutes. If less cash is left by
+          then, the call fails and nothing leaves. If the penalty has gone up, what you don’t take out pays for it. The
+          money goes to <code>{owner}</code>, which has to be your own wallet.
         </li>
       </ol>
     </>
@@ -153,7 +154,7 @@ function Detail({ p, r, owner, past }) {
         )}
       </div>
       <div>
-        {r.forced && <Second p={p} r={r} />}
+        {r.forced && <Second p={p} r={r} owner={owner} />}
         {!(r.forced && r.verdict === 'shut') && (
           <>
             <h4>Leave without the website</h4>

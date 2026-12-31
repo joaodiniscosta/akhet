@@ -54,6 +54,16 @@ test('an address is checked, and each deposit says why it can’t leave', async 
   await expect(row(/Gauntlet WETH Prime/)).toHaveCount(0);
 });
 
+test('the second way out says who gets paid, and what can change before it’s sent', async ({ page }) => {
+  await page.goto('./');
+  await check(page);
+  await page.getByRole('button', { name: /^Second way out/ }).click();
+  await page.locator('.results .expand').first().click();
+  const last = page.locator('.fold.is-open ol').first().locator('li').last();
+  await expect(last).toContainText(OWNER);
+  await expect(last).toContainText('If the penalty has gone up');
+});
+
 test('a link to an address opens its result, and Back returns to it from another page', async ({ page }) => {
   await page.goto(`./#${OWNER}`);
   await expect(heading(page, '$159,523 of $313,320 could leave now')).toBeVisible();
