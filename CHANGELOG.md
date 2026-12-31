@@ -7,9 +7,10 @@ Wrong answers:
 - An exit could be shown as open when only the simulation would be paid, when it takes more gas than a transaction can have, or when it refuses smart contract wallets.
 - One node could take the whole check to an old block, hide deposits, vouch for a fake vault, say what kind of account an address is, or choose the address of a name.
 - A partial amount could be confirmed by the node that found it. Small ones were up to 3% too low, and an exit with a minimum could be missed.
-- When a node ran out of time, no other was asked.
+- When a node ran out of time, no other was asked. When only one had listed the deposits, nothing said so, and a token that burns gas could cause that on purpose.
+- One empty entry in the public token list failed the check of the whole network.
 - When a full exit paid less than the deposit was worth, the total hid the loss.
-- The headline could say that all could leave while a deposit without a price was stuck. Fewer have none now, because Aave's older oracle is asked too.
+- The headline could say that all could leave while a deposit without a price, or in a contract Akhet doesn't recognise, was stuck. Fewer have none now, because Aave's older oracle is asked too.
 - The front page counted the cash of paused assets.
 - Ninety days of Base's past in the record were really nine. The next runs measure them again.
 
