@@ -112,6 +112,18 @@ describe('vaults', () => {
     expect(Number(r.receive)).toBeGreaterThan(400.95e6);
     expect(Number(r.receive)).toBeLessThan(400.99e6); // interest until it's sent mustn't take it over the cash
   });
+  it('finds it from the cash too, when the contract says that nothing can leave', async () => {
+    const redeem = (shares) => {
+      const wanted = shares / 10n ** 12n;
+      if (wanted > 401_000000n || wanted < 390_000000n) revert('between 390 and 401');
+      return wanted;
+    };
+    const {
+      found: [r],
+    } = await check({ [CASH]: token({ balances: { [VAULT]: 401_000000n } }), [VAULT]: vault(0n, { redeem }) });
+    expect(r.verdict).toBe('partial');
+    expect(Number(r.receive)).toBeGreaterThan(400.9e6);
+  });
   it('calls an exit shut when only crumbs are left, and still has it confirmed', async () => {
     const {
       found: [r],

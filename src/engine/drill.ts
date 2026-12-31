@@ -58,11 +58,26 @@ export function probed(position: Leaving, owner: Address, amount: bigint, signer
   return probedCall(to, data, position.asset, owner, undefined, signer);
 }
 
-/** The most that the contract, or the cash in the market, seems to allow. Zero when there's no telling. */
-async function limitOf(rpc: Rpc, position: Leaving, owner: Address, block: number): Promise<bigint> {
-  if (position.kind === 'market') return position.cash ?? 0n;
-  const { replies } = await rpc.call([{ to: position.token, data: encode('maxRedeem', [owner]) }], block);
-  return replies[0].status === 'ok' ? (decode('maxRedeem', replies[0].data) ?? 0n) : 0n;
+/** The most that the contract, or the cash it holds, seems to allow, from the smallest. Only what's worth trying. */
+async function limitsOf(rpc: Rpc, position: Leaving, owner: Address, block: number): Promise<bigint[]> {
+  const { balance, value } = position;
+  const worth = (n: bigint) => n > 0n && n < balance;
+  if (position.kind === 'market') return [position.cash ?? 0n].filter(worth);
+  const { replies } = await rpc.call(
+    [
+      { to: position.token, data: encode('maxRedeem', [owner]) },
+      { to: position.asset, data: encode('balanceOf', [position.token]) },
+    ],
+    block,
+  );
+  const [most, cash] = (['maxRedeem', 'balanceOf'] as const).map((name, i) => {
+    const reply = replies[i];
+    return reply.status === 'ok' ? (decode(name, reply.data) ?? 0n) : 0n;
+  });
+  // Many vaults say zero whatever they hold, so the cash is tried too, counted in shares.
+  return [...new Set([most, value > 0n ? (cash * balance) / value : 0n])]
+    .filter(worth)
+    .sort((a, b) => (a < b ? -1 : 1));
 }
 
 /** Tries every full exit in a few large requests. A batch that fails is left out, and its deposits are asked one by one. */
@@ -143,12 +158,12 @@ export async function drill(
     };
     // What the contract says about itself is only a hint: it's tried like any other amount, and so is a little more.
     // It's tried from just under, because interest makes the same shares worth more by the time somebody sends them.
-    const hint = await limitOf(rpc, position, owner, block);
-    if (hint > 0n && hint < total) {
-      const near = hint > 20000n ? hint - hint / 20000n : hint;
-      const over = hint + hint / 20000n + 1n;
-      if (!(await tryAll(over < total ? [near, over] : [near]))) return { ...result, verdict: 'unknown', why: 'node' };
-    }
+    const hints = (await limitsOf(rpc, position, owner, block)).flatMap((hint) => [
+      hint > 20000n ? hint - hint / 20000n : hint,
+      hint + hint / 20000n + 1n,
+    ]);
+    const amounts = [...new Set(hints)].filter((n) => n < total).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    if (amounts.length && !(await tryAll(amounts))) return { ...result, verdict: 'unknown', why: 'node' };
     // Four rounds find any amount worth showing. When it's a small part of the deposit, more make it exact.
     const close = () => high - low <= PARTS || (low > 0n && (high - low) * 5000n <= low);
     for (let round = 0; !close() && round < (low > 0n ? 8 : 4); round++) {
