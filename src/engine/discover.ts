@@ -250,13 +250,14 @@ export async function positionsOf(
     const value = decode('convertToAssets', details[i * 3 + 2]);
     if (!value) return [];
     const factory = factoryOf.get(p.token);
+    const maker = factory?.maker ?? chain.vaults[p.token] ?? null;
     return [
       {
         ...p,
         unit,
         value,
-        known: Boolean(factory),
-        maker: factory?.maker ?? null,
+        known: maker !== null,
+        maker,
         forced: factory?.ask === 'isVaultV2',
       },
     ];

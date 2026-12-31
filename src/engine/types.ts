@@ -92,6 +92,8 @@ export interface Chain {
   main: Address;
   /** Each factory can say whether it made a vault. That can't be faked by the vault itself. */
   factories: Factory[];
+  /** Single vaults that no factory made, by address in lower case, and who runs them. */
+  vaults: Record<Address, string>;
   /** Markets that work like Aave's, by address in lower case. */
   pools: Record<Address, string>;
 }

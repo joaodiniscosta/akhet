@@ -140,7 +140,7 @@ function Detail({ p, r, owner, past }) {
           <p>
             Akhet doesn’t recognise who made this contract.{' '}
             {r.verdict === 'open'
-              ? 'The money did arrive in the simulation.'
+              ? 'The money arrived in the simulation, but it’s left out of the total, because a contract can be written to pay only in one.'
               : 'The deposit is left out of the total, because anyone can write a contract that claims to hold money.'}
           </p>
         )}
@@ -305,7 +305,10 @@ export default function Results({ owner, asked, chains, positions, busy, record,
   const rest = chosen.slice(FIRST);
   const drawn = order
     .filter(
-      (x) => worth(x) > 0 && (busy ? x.p.known : x.r.verdict !== 'unknown' && (x.p.known || x.r.verdict === 'open')),
+      (x) =>
+        worth(x) > 0 &&
+        (x.p.known || (!busy && !sum.counted && x.r.verdict === 'open')) &&
+        (busy || x.r.verdict !== 'unknown'),
     )
     .sort((a, b) => worth(b) - worth(a));
   const tested = listed.length - sum.waiting;
@@ -320,10 +323,12 @@ export default function Results({ owner, asked, chains, positions, busy, record,
         : 'No deposits found, but the check is incomplete';
     }
     if (busy) return `Testing ${count(listed.length, 'deposit', 'deposits')}`;
-    if (!sum.counted) return `${count(listed.length, 'deposit', 'deposits')} found, none with a dollar value`;
+    if (!sum.counted && !sum.unsure)
+      return `${count(listed.length, 'deposit', 'deposits')} found, none with a dollar value`;
     return headline(sum, whole);
   };
   const out = [
+    sum.unsure > 0 && `${dollars(sum.unsure)} that left contracts Akhet doesn’t recognise`,
     sum.claims && `${sum.claims} stuck and unrecognised`,
     sum.unpriced && `${sum.unpriced} without a price`,
     sum.unanswered && `${sum.unanswered} with no answer`,

@@ -2,6 +2,7 @@ import { dollars, percent } from './format.js';
 
 /** The answer in one line. `whole` is whether everything the address holds was found. */
 export function headline(sum, whole) {
+  if (!sum.counted) return `${dollars(sum.unsure)} could leave now, from contracts Akhet doesn’t recognise`;
   // A price can go missing on any day. What's stuck without one can't be in the dollars, so it's said in words.
   if (sum.stuck)
     return `${dollars(sum.free)} of ${dollars(sum.all)} could leave now, and ${sum.stuck} stuck without a price`;

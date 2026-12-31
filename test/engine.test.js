@@ -13,6 +13,7 @@ const POOL = at(0xc);
 const RECEIPT = at(0xd);
 const BAD = at(0xe);
 const FACTORY = at(0xfa);
+const SAVINGS = at(0x5a);
 const ORACLE = at(0x0c1e);
 const NODES = [
   { url: 'https://one', batch: 20 },
@@ -26,6 +27,7 @@ const chainOf = (nodes = NODES) => ({
   oracle: ORACLE,
   factories: [{ at: FACTORY, ask: 'isVaultV2', maker: 'Morpho' }],
   pools: { [POOL]: 'Aave V3' },
+  vaults: { [SAVINGS]: 'Sky' },
 });
 
 async function check(contracts, { index, fetch, nodes, prices, code } = {}) {
@@ -281,6 +283,14 @@ describe('money', () => {
     const fake = vault(-1n, { held: 10n ** 12n * 10n ** 18n });
     expect(await sum({ [CASH]: cash, [VAULT]: fake })).toMatchObject({ all: 0, free: 0, claims: 1 });
   });
+  it('shows money from an unknown contract apart, because it could pay only in a simulation', async () => {
+    const paid = await sum({ [CASH]: cash, [VAULT]: vault(10n ** 12n) });
+    expect(paid).toMatchObject({ free: 0, all: 0, counted: 0, unsure: 1000 });
+    expect(headline(paid, true)).toBe('$1,000 could leave now, from contracts Akhet doesn’t recognise');
+  });
+  it('recognises a savings vault that no factory made', async () => {
+    expect(await sum({ [CASH]: cash, [SAVINGS]: vault(10n ** 12n) })).toMatchObject({ free: 1000, unsure: 0 });
+  });
   it('adds nothing for a deposit that is waiting or got no answer, and counts it', () => {
     const p = { price: 1, unit: { decimals: 0 }, value: 100n, known: true };
     const rows = [
@@ -293,6 +303,7 @@ describe('money', () => {
     ];
     expect(totals(rows)).toEqual({
       free: 140,
+      unsure: 0,
       second: 50,
       all: 200,
       lost: 0,
