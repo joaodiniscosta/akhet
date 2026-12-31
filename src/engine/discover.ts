@@ -158,7 +158,9 @@ export async function inGroups(
     (await Promise.all(groups.map((g) => readMany(from, g, block)))).flat();
   const answers = await all(rpc);
   if (!('other' in rpc)) return answers.map((a) => a ?? undefined);
-  const again = await all(rpc.other).catch(() => null); // no second node was free
+  const again = reads.length ? await all(rpc.other).catch(() => null) : [];
+  // No second node was free. A token that no node can read says nothing about the nodes.
+  if (!again || again.some((a, i) => a === null && answers[i] !== null)) rpc.alone = true;
   return answers.map((answer, i) => {
     if (answer === null) return undefined;
     if (!again || again[i] === null || again[i] === answer) return answer;

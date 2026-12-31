@@ -16,7 +16,7 @@ export interface Watcher {
   /** Called once, with every deposit found, before any of them is tested. */
   onPositions?: (
     positions: Position[],
-    about: { list: ListState; disputed: number; dust: number; block: number },
+    about: { list: ListState; disputed: number; alone: boolean; dust: number; block: number },
   ) => void;
   /** Called as each test ends. */
   onResult?: (position: Position, result: Result) => void;
@@ -60,7 +60,7 @@ export async function checkChain(
   const positions = kept
     .map((p): Position => ({ ...p, price: prices.get(lower(p.asset)) ?? null }))
     .sort((a, b) => (usd(b, b.value) ?? -1) - (usd(a, a.value) ?? -1));
-  onPositions?.(positions, { list, disputed: sure.disputed, dust: all.length - kept.length, block });
+  onPositions?.(positions, { list, disputed: sure.disputed, alone: sure.alone, dust: all.length - kept.length, block });
   const first = await openings(rpc, positions, owner, block, signer);
   let next = 0;
   const worker = async () => {

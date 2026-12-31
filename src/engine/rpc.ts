@@ -35,12 +35,15 @@ export interface Paired extends Rpc {
   other: Pick<Rpc, 'call'>;
   /** How many answers two nodes disagreed on. Nobody's answer is used for those. */
   disputed: number;
+  /** Whether some answers have only one node behind them. */
+  alone: boolean;
 }
 export function paired(rpc: Rpc): Paired {
   const used = new Set<string>();
   return {
     ...rpc,
     disputed: 0,
+    alone: false,
     async call(calls, block) {
       const answers = await rpc.call(calls, block);
       answers.nodes.forEach((n) => used.add(n));

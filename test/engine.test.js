@@ -373,6 +373,8 @@ describe('when things go wrong', () => {
       found: [r],
     } = await check(good, { fetch: down('https://one') });
     expect(r).toMatchObject({ verdict: 'open', confirmed: null });
+    expect((await check(good, { fetch: down('https://one') })).info.alone).toBe(true);
+    expect((await check(good)).info.alone).toBe(false);
   });
   it('never reports a closed exit because the nodes failed', async () => {
     const fake = chain(good, { index: [VAULT] });
@@ -405,7 +407,8 @@ describe('when things go wrong', () => {
     expect(r).toMatchObject({ verdict: 'unknown', why: 'node' });
   });
   it('survives a hostile token that burns all the gas', async () => {
-    const { found } = await check({ [BAD]: { balanceOf: burnGas }, ...good });
+    const { found, info } = await check({ [BAD]: { balanceOf: burnGas }, ...good });
+    expect(info).toMatchObject({ alone: false, disputed: 0 }); // it's the token, not the nodes
     expect(found.map((r) => r.verdict)).toEqual(['open']);
   });
   it('treats out of gas as unknown, not as a closed exit', async () => {
