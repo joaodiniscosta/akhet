@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     include: ['test/*.test.js'],
+    testTimeout: 30_000, // the probe's tests burn a lot of gas on purpose, and GitHub's machines can be slow
     // Under what there is today, so that new code without tests is noticed.
     coverage: {
       include: ['src/engine/**', 'src/words.js', 'src/resolve.js', 'src/record.js', 'history/format.mjs'],
