@@ -94,7 +94,7 @@ it.each([
 
 it('says when the token list is cut short, and leaves out what the index calls a scam', async () => {
   const page = (n, more) => ({
-    items: [{ token: { address_hash: at(n) } }, { token: { address: at(n + 100), reputation: 'scam' } }, {}],
+    items: [{ token: { address_hash: at(n) } }, { token: { address: at(n + 100), reputation: 'scam' } }, null, {}],
     next_page_params: more ? { n } : null,
   });
   const index = (pages) => {

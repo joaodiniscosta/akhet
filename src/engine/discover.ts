@@ -60,7 +60,8 @@ export async function tokensOf(
     } catch {
       return { tokens: [...found], list: found.size ? 'cut' : 'missing' }; // wallets full of spam can be too much for the index
     }
-    for (const { token } of json.items ?? []) {
+    for (const item of json.items ?? []) {
+      const token = item?.token;
       const at = token?.address_hash ?? token?.address;
       if (isAddress(at) && token?.reputation !== 'scam') found.add(lower(at));
     }
