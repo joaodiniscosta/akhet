@@ -48,6 +48,7 @@
   "type": "module",
   "license": "AGPL-3.0-only",
   "overrides": {
-    "tmp": "0.2.7"
+    "tmp": "0.2.7",
+    "ws": "8.23.4"
   }
 }
