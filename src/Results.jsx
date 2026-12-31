@@ -10,7 +10,7 @@ import { feedOf, keyOf } from './record.js';
 import { CHAINS, totals } from './engine/index.ts';
 import { usd } from './engine/prices.ts';
 import { amount, dollars, percent } from './format.js';
-import { because, byHand, reason, status } from './words.js';
+import { because, byHand, headline, reason, status } from './words.js';
 
 const FIRST = 25;
 const money = (p, value) => (p.price === null ? amount(value, p.unit) : dollars(usd(p, value)));
@@ -321,11 +321,7 @@ export default function Results({ owner, asked, chains, positions, busy, record,
     }
     if (busy) return `Testing ${count(listed.length, 'deposit', 'deposits')}`;
     if (!sum.counted) return `${count(listed.length, 'deposit', 'deposits')} found, none with a dollar value`;
-    if (sum.all - sum.free < Math.max(0.01, sum.all * 0.0001))
-      return whole && !sum.unanswered
-        ? `All ${dollars(sum.all)} could leave now`
-        : `All ${dollars(sum.all)} found so far could leave now`;
-    return `${dollars(sum.free)} of ${dollars(sum.all)} could leave now`;
+    return headline(sum, whole);
   };
   const out = [
     sum.claims && `${sum.claims} stuck and unrecognised`,

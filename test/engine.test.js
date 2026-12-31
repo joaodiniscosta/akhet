@@ -1,4 +1,4 @@
-import { because, reason } from '../src/words.js';
+import { because, headline, reason } from '../src/words.js';
 import { describe, expect, it } from 'vitest';
 import { checkChain } from '../src/engine/index.ts';
 import { createRpc, readReply } from '../src/engine/rpc.ts';
@@ -260,6 +260,7 @@ describe('money', () => {
       { p, r: { verdict: 'partial', receive: 40n, forced: { receive: 90n } } },
       { p, r: { verdict: 'open', receive: 100n } },
       { p: { ...p, price: null }, r: { verdict: 'open', receive: 100n } },
+      { p: { ...p, price: null }, r: { verdict: 'shut', receive: 0n } },
     ];
     expect(totals(rows)).toEqual({
       free: 140,
@@ -267,11 +268,21 @@ describe('money', () => {
       all: 200,
       lost: 0,
       counted: 2,
-      unpriced: 1,
+      unpriced: 2,
+      stuck: 1,
       claims: 0,
       unanswered: 1,
       waiting: 1,
     });
+  });
+  it('does not say that all can leave when something without a price is stuck', () => {
+    const p = { unit: { decimals: 0 }, value: 100n, known: true };
+    const rows = (verdict) => [
+      { p: { ...p, price: 1 }, r: { verdict: 'open', receive: 100n } },
+      { p: { ...p, price: null }, r: { verdict, receive: 0n } },
+    ];
+    expect(headline(totals(rows('open')), true)).toBe('All $100 could leave now');
+    expect(headline(totals(rows('shut')), true)).toBe('$100 of $100 could leave now, and 1 stuck without a price');
   });
   it('says when a deposit has no price', async () => {
     expect(await sum({ [CASH]: cash, [VAULT]: vault(10n ** 12n), ...vouched }, {})).toMatchObject({
