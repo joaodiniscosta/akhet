@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+Wrong answers:
+
+- An exit could be shown as open when only the simulation would be paid, when it takes more gas than a transaction can have, or when it refuses smart contract wallets.
+- One node could take the whole check to an old block, hide deposits, vouch for a fake vault, or choose the address of a name.
+- A partial amount could be confirmed by the node that found it. Small ones were up to 3% too low.
+- When a node ran out of time, no other was asked.
+- When a full exit paid less than the deposit was worth, the total hid the loss.
+
+Everything else:
+
+- The steps to withdraw show the whole address that gets the money.
+- An exit that closed after a day without answers is reported, and an alert needs two nodes.
+- The job that writes the record no longer runs packages from npm.
+
 ## 1.2.0, 27 December 2026
 
 - The engine is written in TypeScript.
