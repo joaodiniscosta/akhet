@@ -71,6 +71,27 @@ export async function tokensOf(
   return { tokens: [...found], list: 'whole' };
 }
 
+/**
+ * Every vault that Euler's factory made. The other factories keep no list. It's a lot of reading, so it's only for when
+ * the index doesn't give the tokens of an address.
+ */
+export async function madeBy(rpc: Rpc, chain: Chain, block: number): Promise<Address[]> {
+  const at = chain.factories.find((f) => f.ask === 'isProxy')?.at;
+  if (!at) return [];
+  const [length] = await inGroups(rpc, [{ to: at, data: encode('getProxyListLength') }], block);
+  const all = Math.min(Number(decode('getProxyListLength', length) ?? 0n), 5000);
+  const slices = await inGroups(
+    rpc,
+    Array.from({ length: Math.ceil(all / 200) }, (_, i) => ({
+      to: at,
+      data: encode('getProxyListSlice', [BigInt(i * 200), BigInt(Math.min((i + 1) * 200, all))]),
+    })),
+    block,
+    4,
+  );
+  return slices.flatMap((s) => (decode('getProxyListSlice', s) ?? []).map(lower));
+}
+
 /** Every asset and receipt token of the given markets, read from the chain, so these never depend on the index. */
 export async function reservesOf(rpc: Rpc, pools: Address[], block: number): Promise<Reserve[]> {
   const lists = await inGroups(

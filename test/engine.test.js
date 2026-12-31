@@ -30,11 +30,12 @@ const chainOf = (nodes = NODES) => ({
   vaults: { [SAVINGS]: 'Sky' },
 });
 
-async function check(contracts, { index, fetch, nodes, prices, code } = {}) {
+async function check(contracts, { index, fetch, nodes, prices, code, vaults, factories } = {}) {
   const fake = chain(contracts, { prices, code, index: index ?? Object.keys(contracts) });
   const found = [];
   let info;
-  await checkChain(chainOf(nodes), OWNER, {
+  await checkChain({ ...chainOf(nodes), ...(factories && { factories }) }, OWNER, {
+    vaults,
     options: { fetch: fetch ? fetch(fake.fetch) : fake.fetch, pause: 0 },
     onPositions: (list, i) => {
       info = { list, ...i };
@@ -433,6 +434,35 @@ describe('when things go wrong', () => {
   it.each(['{"message":"Something went wrong"}', 'null', '[]'])('does not take %s for an empty list', async (body) => {
     const odd = (f) => (url, init) => (url.includes('/api/v2/') ? Promise.resolve(new Response(body)) : f(url, init));
     expect((await check(good, { fetch: odd })).info.list).toBe('missing');
+  });
+  it('finds a recorded vault that the index left out', async () => {
+    const [lost] = (await check(good, { index: [] })).found;
+    expect(lost).toBeUndefined();
+    const { found, info } = await check(good, { index: [], vaults: async () => [VAULT] });
+    expect(found.map((r) => r.verdict)).toEqual(['open']);
+    expect(info.list).toBe('whole');
+    const without = await check(good, { vaults: () => Promise.reject(new Error('no record')) });
+    expect(without.found).toHaveLength(1);
+  });
+  it('asks the factory that keeps a list when the index is down', async () => {
+    const EULER = at(0xe01);
+    const all = [...Array.from({ length: 250 }, (_, i) => at(0x70000 + i)), VAULT];
+    const { found, info } = await check(
+      {
+        ...good,
+        [EULER]: {
+          isProxy: (v) => all.includes(v.toLowerCase()),
+          getProxyListLength: () => BigInt(all.length),
+          getProxyListSlice: (a, b) => all.slice(Number(a), Number(b)),
+        },
+      },
+      {
+        factories: [{ at: EULER, ask: 'isProxy', maker: 'Euler' }],
+        fetch: (f) => (url, init) => (url.includes('/api/v2/') ? Promise.reject(new Error('down')) : f(url, init)),
+      },
+    );
+    expect(info.list).toBe('missing');
+    expect(found.map((r) => [r.maker, r.verdict])).toEqual([['Euler', 'open']]);
   });
   it('skips leftovers too small to matter', async () => {
     const { found, info } = await check({ [CASH]: cash, [VAULT]: vault(1n, { held: 10n ** 12n }) });

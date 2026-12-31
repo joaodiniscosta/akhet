@@ -50,6 +50,10 @@ export function read({ times, items }) {
   return { exits, byKey: new Map(exits.map((e) => [e.key, e])), times };
 }
 
+/** The vaults in the record, so that the check looks into them even if the public token list leaves them out. */
+export const vaultsIn = (chain) => async () =>
+  (await load()).exits.filter((e) => e.chain === chain.id && e.type !== 'market').map((e) => e.at);
+
 export function useRecord(wanted) {
   const [state, setState] = useState({});
   useEffect(() => {

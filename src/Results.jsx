@@ -392,14 +392,14 @@ export default function Results({ owner, asked, chains, positions, busy, record,
       )}
       {cut && ready && (
         <p className="caution">
-          This address holds a lot of tokens on {cut}, so some vaults may be missing. The Aave and Spark markets were
-          still checked.
+          This address holds a lot of tokens on {cut}, so some vaults may be missing. Aave and Spark were still checked,
+          and so were the vaults that Akhet could find by itself.
         </p>
       )}
       {missing && ready && (
         <p className="caution">
-          The public token list for {missing} didn’t answer. Aave and Spark were checked straight from the chain, but
-          vaults may be missing.
+          The public token list for {missing} didn’t answer. Aave and Spark were checked straight from the chain, and so
+          were the vaults that Akhet could find by itself, but others may be missing.
         </p>
       )}
 

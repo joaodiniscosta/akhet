@@ -1,6 +1,6 @@
 import { lower } from './abi.ts';
 import { CHAINS } from './chains.ts';
-import { isDust, positionsOf, reservesOf, tokensOf } from './discover.ts';
+import { isDust, madeBy, positionsOf, reservesOf, tokensOf } from './discover.ts';
 import type { ListState } from './discover.ts';
 import { drill, openings } from './drill.ts';
 import { pricesOf, usd } from './prices.ts';
@@ -20,6 +20,8 @@ export interface Watcher {
   ) => void;
   /** Called as each test ends. */
   onResult?: (position: Position, result: Result) => void;
+  /** Vaults to look into whatever the index says, such as those in the public record. The address isn't sent for this. */
+  vaults?: () => Promise<Address[]>;
   options?: Options;
 }
 
@@ -27,21 +29,23 @@ export interface Watcher {
 export async function checkChain(
   chain: Chain,
   owner: Address,
-  { onPositions, onResult, options }: Watcher = {},
+  { onPositions, onResult, vaults, options }: Watcher = {},
 ): Promise<void> {
   const rpc = createRpc(chain.nodes, options);
   const sure = paired(rpc);
   const block = await rpc.block();
-  const [{ tokens: listed, list }, reserves, signer] = await Promise.all([
+  const [{ tokens: listed, list }, reserves, signer, recorded] = await Promise.all([
     tokensOf(chain, owner, options),
     reservesOf(sure, Object.keys(chain.pools) as Address[], block),
     signerOf(rpc, owner, block),
+    vaults?.().catch(() => []) ?? [],
   ]);
+  const made = list === 'whole' ? [] : await madeBy(sure, chain, block).catch(() => []);
   const all = await positionsOf(
     sure,
     chain,
     owner,
-    [...new Set([...listed, ...reserves.map((r) => r.receipt)])],
+    [...new Set([...listed, ...recorded.map(lower), ...made, ...reserves.map((r) => r.receipt)])],
     block,
     reserves,
   );

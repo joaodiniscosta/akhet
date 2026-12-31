@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPublicClient, defineChain, getAddress, http, isAddress } from 'viem';
 import { About, Method } from './Pages.jsx';
 import History from './History.jsx';
-import { useRecord } from './record.js';
+import { useRecord, vaultsIn } from './record.js';
 import { askToNotify, canNotify, changes, loadWatch, notify, saveWatch, snapshot } from './watch.js';
 import { short } from './format.js';
 import { agreed } from './resolve.js';
@@ -84,6 +84,7 @@ const scan = (owner, { onChain, onPositions, onResult }) =>
             onPositions(list);
           },
           onResult,
+          vaults: vaultsIn(chain),
         });
         onChain(chain, { status: 'done' });
       } catch {
