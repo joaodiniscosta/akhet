@@ -23,8 +23,9 @@ export interface Call {
   /** Code to pretend is at `to`. */
   code?: Hex;
   state?: State;
-  /** The most gas it may use. */
+  /** The most gas it may use, and what the sender would pay for it. The money for that is pretended too. */
   gas?: Hex;
+  gasPrice?: Hex;
   /** Turns the node's reply into the real one. Null means that the node didn't do what it was asked. */
   read?: (reply: Reply) => Reply | null;
 }

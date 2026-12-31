@@ -203,6 +203,8 @@ describe('a real account and a simulated one', () => {
   const signersOnly = picky(({ origin, from }) => origin.toLowerCase() === from.toLowerCase()); // tx.origin == msg.sender
   it('does not call an exit open when only the probe is paid', async () =>
     expect(await verdict(trap)).toEqual(['unknown', 'code']));
+  it('does not call an exit open when only somebody who pays no gas is paid', async () =>
+    expect(await verdict(picky(({ gasPrice }) => !gasPrice))).toEqual(['shut', undefined])); // tx.gasprice == 0
   it('does not call an exit shut when only the probe is refused', async () =>
     expect(await verdict(plainOnly)).toEqual(['unknown', 'code']));
   it('knows that a smart contract wallet does not sign for itself', async () => {

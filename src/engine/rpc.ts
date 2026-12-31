@@ -56,10 +56,11 @@ export function paired(rpc: Rpc): Paired {
 }
 
 /** What the node should pretend for this one call: code at the caller's address, or values in a contract's storage. */
-function overrides({ to, code, state = {} }: Call) {
-  const out: Record<Address, { code?: Hex; stateDiff?: Record<Hex, Hex> }> = {};
+function overrides({ from, to, code, gasPrice, state = {} }: Call) {
+  const out: Record<Address, { code?: Hex; balance?: Hex; stateDiff?: Record<Hex, Hex> }> = {};
   for (const [address, stateDiff] of Object.entries(state)) out[address as Address] = { stateDiff };
   if (code) out[to] = { ...out[to], code };
+  if (from && gasPrice) out[from] = { ...out[from], balance: '0xd3c21bcecceda1000000' };
   return out;
 }
 
@@ -104,9 +105,15 @@ export function createRpc(
             part.map((c) => ({
               method: 'eth_call',
               params: [
-                { to: c.to, data: c.data, ...(c.from && { from: c.from }), ...(c.gas && { gas: c.gas }) },
+                {
+                  to: c.to,
+                  data: c.data,
+                  ...(c.from && { from: c.from }),
+                  ...(c.gas && { gas: c.gas }),
+                  ...(c.gasPrice && { gasPrice: c.gasPrice }),
+                },
                 block,
-                ...(c.code || c.state ? [overrides(c)] : []),
+                ...(c.code || c.state || c.gasPrice ? [overrides(c)] : []),
               ],
             })),
           );

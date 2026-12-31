@@ -68,16 +68,16 @@ To post the changes to a Telegram channel too, set the repository secrets `TELEG
 
 ## What it's built to survive
 
-| Problem                                 | What happens                                                                                       |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| A contract says it paid and didn't      | The probe counts nothing arriving, so the exit isn't called open                                   |
-| A fake vault claims you own millions    | Only vaults that Morpho's or Euler's factory confirms can add stuck money to the total             |
-| A fake receipt claims to belong to Aave | It's dropped, because Aave's own list doesn't include it                                           |
-| A token burns all the gas               | It's isolated and skipped                                                                          |
-| A node fails, or ignores the probe      | Another node answers, or you see "No answer". A node failure is never shown as a closed exit       |
-| A node lies                             | A second one disagrees, and you see "No answer". If no second node is free, the answer says so     |
-| A contract pays only the simulation     | It's asked again as a plain account. A trap that looks at the gas price instead still gets through |
-| The token list is down or cut short     | Aave and Spark are still checked, and the page says the check is incomplete                        |
+| Problem                                 | What happens                                                                                             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| A contract says it paid and didn't      | The probe counts nothing arriving, so the exit isn't called open                                         |
+| A fake vault claims you own millions    | Only vaults that Morpho's or Euler's factory confirms can add stuck money to the total                   |
+| A fake receipt claims to belong to Aave | It's dropped, because Aave's own list doesn't include it                                                 |
+| A token burns all the gas               | It's isolated and skipped                                                                                |
+| A node fails, or ignores the probe      | Another node answers, or you see "No answer". A node failure is never shown as a closed exit             |
+| A node lies                             | A second one disagrees, and you see "No answer". If no second node is free, the answer says so           |
+| A contract pays only the simulation     | It's asked again as a plain account. It also pretends to pay for gas, because a trap could look for that |
+| The token list is down or cut short     | Aave and Spark are still checked, and the page says the check is incomplete                              |
 
 The tests cover these. [The probe's tests](test/probe.test.js) run on a real EVM and check that the committed bytecode matches the source. [A weekly job](.github/workflows/live.yml) runs the whole check against the real chains.
 

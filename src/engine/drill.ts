@@ -1,5 +1,5 @@
 import { decode, encode } from './abi.ts';
-import { GAS, probedCall } from './probe.ts';
+import { GAS, GAS_PRICE, probedCall } from './probe.ts';
 import { readRefusal } from './reasons.ts';
 import { secondExit } from './second.ts';
 import type {
@@ -36,12 +36,19 @@ const VAGUE: RefusalKind[] = ['silent', 'other', 'shortfall'];
 /** The exact call the person would send, with the person as sender. Simulated, never signed or sent. */
 export function exitCall(position: Leaving, owner: Address, amount: bigint): Call {
   if (position.kind === 'vault')
-    return { from: owner, to: position.token, data: encode('redeem', [amount, owner, owner]), gas: GAS };
+    return {
+      from: owner,
+      to: position.token,
+      data: encode('redeem', [amount, owner, owner]),
+      gas: GAS,
+      gasPrice: GAS_PRICE,
+    };
   return {
     from: owner,
     to: position.pool,
     data: encode('withdraw', [position.asset, amount === position.balance ? ALL : amount, owner]),
     gas: GAS,
+    gasPrice: GAS_PRICE,
   };
 }
 

@@ -18,6 +18,11 @@ export function readProbe(reply: Reply): Reply | null {
 
 /** The most gas that one transaction can have, on both networks: https://eips.ethereum.org/EIPS/eip-7825 */
 export const GAS: Hex = '0x1000000';
+/**
+ * What a simulated exit says it pays for gas: 1,000 gwei, more than the network asks for. By default a simulation pays
+ * nothing, and a trap that looks for that would pay only here.
+ */
+export const GAS_PRICE: Hex = '0xe8d4a51000';
 /** Stands in for the person who signs for a smart contract wallet: an address that nobody uses. */
 export const SIGNER: Address = '0x0000000000000000000000000000000051675167';
 
@@ -45,5 +50,6 @@ export const probedCall = (
   code: PROBE,
   state,
   gas: GAS,
+  gasPrice: GAS_PRICE,
   read: readProbe,
 });
