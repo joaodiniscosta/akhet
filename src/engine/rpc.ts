@@ -1,6 +1,7 @@
 // A small JSON-RPC client that keeps two things apart: "the contract said no" and "the node failed".
 // Mixing them up would show a closed exit every time a server has a bad day.
 
+import { lower } from './abi.ts';
 import type { Address, Answers, Call, Hex, Node, Options, Reply, Rpc } from './types.ts';
 
 const HEX = /^0x[0-9a-f]*$/i;
@@ -196,15 +197,19 @@ export function createRpc(
       throw new Error('No node answered');
     },
     async code(address, block) {
+      const said: Hex[] = [];
       for (const node of nodes) {
         try {
           const [reply] = await post(node, [{ method: 'eth_getCode', params: [address, `0x${block.toString(16)}`] }]);
-          if (isHex(reply?.result)) return reply.result;
+          if (isHex(reply?.result)) said.push(lower(reply.result));
         } catch {
           /* next node */
         }
+        if (said.length === 2) break;
       }
-      throw new Error('No node answered');
+      if (!said.length) throw new Error('No node answered');
+      if (said.length === 2 && said[0] !== said[1]) throw new Error('Two nodes disagree');
+      return said[0];
     },
     async call(calls, block): Promise<Answers> {
       const answers = await ask(nodes, calls, block);

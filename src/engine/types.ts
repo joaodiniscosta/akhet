@@ -49,7 +49,7 @@ export interface Rpc {
   block(): Promise<number>;
   /** When a block was made, in seconds. */
   time(block: number): Promise<number>;
-  /** The code at an address: none for a plain account. */
+  /** The code at an address: none for a plain account. Throws if two nodes disagree about it. */
   code(address: Address, block: number): Promise<Hex>;
   /** Tries each node in turn, for as long as there are calls that nobody answered. */
   call(calls: Call[], block: number): Promise<Answers>;

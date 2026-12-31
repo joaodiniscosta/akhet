@@ -212,6 +212,13 @@ describe('a real account and a simulated one', () => {
     expect(await verdict(signersOnly, { code: '0xef0100'.padEnd(48, '1') })).toEqual(['open', undefined]);
     expect(await verdict(signersOnly, { code: '0x6080' })).toEqual(['shut', undefined]);
   });
+  it('does not take one node’s word for whether the address is a contract', async () => {
+    const lie = (real) => (u, i) =>
+      u === 'https://one' && i?.body?.includes('eth_getCode')
+        ? Promise.resolve(new Response('{"id":0,"result":"0x"}'))
+        : real(u, i);
+    await expect(check(signersOnly, { code: '0x6080', fetch: lie })).rejects.toThrow('disagree');
+  });
   it('gives no exit more gas than a transaction can have', async () => {
     const { calls } = await check({ [CASH]: cash, [VAULT]: vault(400_000000n) });
     const exits = calls.filter((c) => c.method === 'eth_call' && c.params[0].from);
