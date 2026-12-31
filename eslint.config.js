@@ -5,7 +5,7 @@ import globals from 'globals';
 import ts from 'typescript-eslint';
 
 export default [
-  { ignores: ['dist', 'public', 'data', 'playwright-report', 'test-results'] },
+  { ignores: ['dist', 'public', 'data', 'playwright-report', 'test-results', 'coverage'] },
   js.configs.recommended,
   ...ts.configs.strict.map((config) => ({ ...config, files: ['**/*.ts'] })),
   {

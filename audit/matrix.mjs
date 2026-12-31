@@ -32,6 +32,7 @@ const TREASURY = {
   8453: '0xBA9424d650A4F5c80a0dA641254d1AcCE2A37057',
 }[id];
 const LIMIT = Number(process.env.LIMIT ?? 1000);
+const SAMPLE = Number(process.env.SAMPLE ?? Infinity); // this many, spread over all the kinds
 const GAS = 16_777_216n; // the most one transaction can use since Fusaka (EIP-7825)
 const SIZES = [1_000, 10_000, 100_000, 1_000_000, 10_000_000];
 const more = parseAbi([
@@ -185,7 +186,7 @@ async function refresh(cases) {
     };
   });
 }
-const cases = [
+const every = [
   ...owned.map(({ owner, group, size, p }) => ({
     owner,
     group,
@@ -208,6 +209,8 @@ const cases = [
     unit: { decimals: t.decimals, symbol: t.symbol },
   })),
 ].slice(0, LIMIT);
+const step = Math.max(1, every.length / SAMPLE);
+const cases = every.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step));
 log(
   'cases:',
   cases.length,
@@ -511,7 +514,8 @@ try {
 } catch (e) {
   log('together failed:', e.message);
 }
-for (const minutes of (process.env.LATER ?? '5').split(',').map(Number)) {
+const waits = process.env.LATER === 'none' ? [] : (process.env.LATER ?? '5').split(',').map(Number);
+for (const minutes of waits) {
   await new Promise((r) => setTimeout(r, minutes * 60000));
   try {
     const tip = await rpc.block();
@@ -575,6 +579,8 @@ console.log(
   'SIZES',
   text(Object.fromEntries(Object.entries(Object.groupBy(good, (x) => x.c.size)).map(([k, v]) => [k, v.length]))),
 );
+const problems = []; // of the newest version, which decide whether this passes
+if (good.length < flat.length * 0.8) problems.push(`only ${good.length} of ${flat.length} exits could be executed`);
 for (const [name] of VERSIONS) {
   const table = {};
   const brief = (x) => {
@@ -605,7 +611,8 @@ for (const [name] of VERSIONS) {
     row[`fork ${x.truth}`] = (row[`fork ${x.truth}`] ?? 0) + 1;
   }
   console.table(table);
-  const show = (title, list) => {
+  const show = (title, list, wrong = list) => {
+    if (name === newest && wrong.length) problems.push(`${title.toLowerCase()}: ${wrong.length}`);
     console.log(`${name.toUpperCase()} ${title}: ${list.length}`);
     for (const x of list.slice(0, 40)) console.log(`${name.toUpperCase()}>`, brief(x));
   };
@@ -613,7 +620,10 @@ for (const [name] of VERSIONS) {
   show(
     'DIFFERENT',
     good.filter((x) => a(x).verdict !== x.truth),
+    good.filter((x) => a(x).verdict !== x.truth && a(x).verdict !== 'unknown'),
   );
+  const silent = good.filter((x) => a(x).verdict === 'unknown').length; // allowed, but not often
+  if (name === newest && silent > good.length * 0.1) problems.push(`no answer: ${silent} of ${good.length}`);
   const off = (x) => (isYes(a(x)) && x.money > 0n ? Number(((a(x).receive - x.money) * 1000000n) / x.money) / 1e4 : 0);
   show(
     'OFF BY MORE THAN 1%',
@@ -670,4 +680,5 @@ for (const [name, list] of Object.entries(rounds)) {
     }
   }
 }
-process.exit(0);
+console.log(problems.length ? `PROBLEMS\n${problems.join('\n')}` : 'NO PROBLEMS');
+process.exit(problems.length ? 1 : 0);

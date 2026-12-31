@@ -1,8 +1,6 @@
 # Runs the check against the real chains every Monday, so a node or contract that changes is noticed.
 name: Live check
 on:
-  push:
-    branches: [main]
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:

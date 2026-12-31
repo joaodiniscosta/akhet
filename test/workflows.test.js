@@ -21,3 +21,15 @@ it.each(jobs)('$name can’t both run packages from npm and write to the reposit
 it.each(jobs)('$name uses only fixed versions of other people’s actions', ({ job }) => {
   for (const [, action] of job.matchAll(/uses: (\S+)/g)) expect(action).toMatch(/@[0-9a-f]{40}$/);
 });
+
+it('nothing is published unless every test passed', () => {
+  const [, below] = readFileSync(new URL('deploy.yml', folder), 'utf8').split(/^jobs:\n/m);
+  const all = Object.fromEntries(below.split(/^(?= {2}[\w-]+:\n)/m).map((job) => [job.trim().split(':')[0], job]));
+  const after = ['ready', 'deploy', 'published'];
+  const needed = all.ready.match(/needs: \[(.*)\]/)[1].split(', ');
+  const tests = Object.keys(all).filter((name) => /^[\w-]+$/.test(name) && !after.includes(name));
+  expect(needed.sort()).toEqual(tests.sort());
+  expect(all.ready).toContain('if: always()'); // skipped would count as passed
+  expect(all.deploy).toMatch(/needs: ready\n/);
+  expect(all.deploy).toMatch(/needs\.ready\.result == 'success' && github\.ref == 'refs\/heads\/main'/);
+});
