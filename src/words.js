@@ -13,6 +13,16 @@ export function headline(sum, whole) {
   return `${dollars(sum.free)} of ${dollars(sum.all)} could leave now`;
 }
 
+/** Whether two deposits that could leave are in the same asset, and so might need the same cash. */
+export function mayCompete(rows) {
+  const seen = new Set();
+  return rows.some(({ p, r }) => {
+    if (r.verdict !== 'open' && r.verdict !== 'partial') return false;
+    const asset = `${p.chain}${p.asset.toLowerCase()}`;
+    return seen.has(asset) || !seen.add(asset);
+  });
+}
+
 /** One or two words for the table. */
 export function status(r) {
   return { open: 'All', partial: percent(r.share), shut: 'None', unknown: 'No answer', waiting: 'Testing' }[r.verdict];

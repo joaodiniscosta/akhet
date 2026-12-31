@@ -10,7 +10,7 @@ import { feedOf, keyOf } from './record.js';
 import { CHAINS, totals } from './engine/index.ts';
 import { usd } from './engine/prices.ts';
 import { amount, dollars, percent } from './format.js';
-import { because, byHand, headline, reason, status } from './words.js';
+import { because, byHand, headline, mayCompete, reason, status } from './words.js';
 
 const FIRST = 25;
 const money = (p, value) => (p.price === null ? amount(value, p.unit) : dollars(usd(p, value)));
@@ -435,6 +435,11 @@ export default function Results({ owner, asked, chains, positions, busy, record,
                     : `Tested at block ${block.toLocaleString('en-GB')}. A second node agreed on ${listed.filter(({ r }) => r.confirmed).length} of ${listed.length}.`}
             </p>
           </div>
+          {!busy && mayCompete(listed) && (
+            <p className="under">
+              Each deposit was tested alone. Where two need the same cash, less may leave if you take out both.
+            </p>
+          )}
           {ready ? (
             drawn.length > 0 && (
               <Horizon

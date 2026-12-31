@@ -1,4 +1,4 @@
-import { because, headline, reason } from '../src/words.js';
+import { because, headline, mayCompete, reason } from '../src/words.js';
 import { describe, expect, it } from 'vitest';
 import { checkChain } from '../src/engine/index.ts';
 import { createRpc, readReply } from '../src/engine/rpc.ts';
@@ -323,6 +323,12 @@ describe('money', () => {
     ];
     expect(headline(totals(rows('open')), true)).toBe('All $100 could leave now');
     expect(headline(totals(rows('shut')), true)).toBe('$100 of $100 could leave now, and 1 stuck without a price');
+  });
+  it('notices when two deposits might need the same cash', () => {
+    const row = (asset, verdict, chain = 1) => ({ p: { chain, asset }, r: { verdict } });
+    expect(mayCompete([row('0xA', 'open'), row('0xa', 'partial')])).toBe(true);
+    expect(mayCompete([row('0xa', 'open'), row('0xa', 'shut'), row('0xb', 'open')])).toBe(false);
+    expect(mayCompete([row('0xa', 'open'), row('0xa', 'open', 8453)])).toBe(false);
   });
   it('says when a deposit has no price', async () => {
     expect(await sum({ [CASH]: cash, [VAULT]: vault(10n ** 12n), ...vouched }, {})).toMatchObject({
