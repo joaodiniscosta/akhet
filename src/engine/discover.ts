@@ -90,9 +90,12 @@ export async function reservesOf(rpc: Rpc, pools: Address[], block: number): Pro
     const words = decode('getReserveData', answer);
     if (!words) return [];
     // Version 3 keeps a small reserve number in word 7 and the receipt in word 8. Version 2 has the receipt in word 7.
-    const receipt = words[7] < 65536n ? words[8] : words[7];
+    const third = words[7] < 65536n;
+    const receipt = third ? words[8] : words[7];
+    // In version 3's settings, bit 56 says that the asset is active and bit 60 that it's paused.
+    const paused = third && (((words[0] >> 60n) & 1n) === 1n || ((words[0] >> 56n) & 1n) === 0n);
     return receipt > 0n && receipt < 2n ** 160n
-      ? [{ ...listed[i], receipt: `0x${receipt.toString(16).padStart(40, '0')}` }]
+      ? [{ ...listed[i], receipt: `0x${receipt.toString(16).padStart(40, '0')}`, paused }]
       : [];
   });
 }

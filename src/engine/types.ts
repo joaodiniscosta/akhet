@@ -101,6 +101,8 @@ export interface Reserve {
   pool: Address;
   asset: Address;
   receipt: Address;
+  /** Whether the market has stopped withdrawals of this asset. Only version 3 says so here. */
+  paused: boolean;
 }
 
 export interface Unit {

@@ -53,7 +53,7 @@ const info = ASSETS.map(([symbol, decimals, millions, free, price], i) => {
 const by = (a) => info.find((x) => x.asset === a.toLowerCase());
 C[main] = {
   getReservesList: () => info.map((x) => x.asset),
-  getReserveData: (a) => [0n, 0n, 0n, 0n, 0n, 0n, 0n, 1n, BigInt(by(a).receipt), 0n],
+  getReserveData: (a) => [1n << 56n, 0n, 0n, 0n, 0n, 0n, 0n, 1n, BigInt(by(a).receipt), 0n],
   withdraw: (a, n) => {
     const all = C[by(a).receipt].balanceOf(o);
     const w = n > 10n ** 60n ? all : n;
