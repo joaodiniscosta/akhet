@@ -9,7 +9,7 @@ export const CHAINS: Record<1 | 8453, Chain> = {
     nodes: [
       { url: 'https://ethereum-rpc.publicnode.com', batch: 20 },
       { url: 'https://eth.drpc.org', batch: 1 },
-      { url: 'https://1rpc.io/eth', batch: 1 },
+      { url: 'https://mainnet.gateway.tenderly.co', batch: 1 },
     ],
     index: 'https://eth.blockscout.com',
     explorer: 'https://etherscan.io',

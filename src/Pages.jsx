@@ -82,8 +82,8 @@ export function About() {
           <h2>Who sees the address</h2>
           <p>
             Akhet has no server. If you press Watch, the last answers are saved in your browser and nowhere else. Your
-            browser asks Blockscout and public nodes run by PublicNode, dRPC, 1RPC and Base, so they can see the address
-            you check. DefiLlama sees only which assets need a price, and GitHub serves the public record.
+            browser asks Blockscout and public nodes run by PublicNode, dRPC, Tenderly and Base, so they can see the
+            address you check. DefiLlama sees only which assets need a price, and GitHub serves the public record.
           </p>
         </div>
         <div>
