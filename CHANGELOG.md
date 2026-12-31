@@ -5,17 +5,25 @@
 Wrong answers:
 
 - An exit could be shown as open when only the simulation would be paid, when it takes more gas than a transaction can have, or when it refuses smart contract wallets.
-- One node could take the whole check to an old block, hide deposits, vouch for a fake vault, or choose the address of a name.
-- A partial amount could be confirmed by the node that found it. Small ones were up to 3% too low.
+- One node could take the whole check to an old block, hide deposits, vouch for a fake vault, say what kind of account an address is, or choose the address of a name.
+- A partial amount could be confirmed by the node that found it. Small ones were up to 3% too low, and an exit with a minimum could be missed.
 - When a node ran out of time, no other was asked.
 - When a full exit paid less than the deposit was worth, the total hid the loss.
 - The headline could say that all could leave while a deposit without a price was stuck.
+- The front page counted the cash of paused assets.
+- Ninety days of Base's past in the record were really nine. The next runs measure them again.
+
+What changes in the page:
+
+- The total has only the contracts that Akhet recognises, now with the savings vaults of Sky and Ethena. What leaves the others is shown apart, because a contract can be written to pay only in a simulation.
+- The steps to withdraw show the whole address that gets the money, for the second way out too.
+- Vaults in the public record and Euler's own list are checked even if the public token list leaves them out.
+- It says when deposits may need the same cash, and marks names that mix alphabets.
 
 Everything else:
 
-- The steps to withdraw show the whole address that gets the money.
-- The past of Base was measured on the wrong days: ninety days of it were really nine. `history/forget.mjs` takes them out, so they're measured again.
-- An exit that closed after a day without answers is reported, and an alert needs two nodes.
+- Tenderly replaces 1RPC, which failed often and passed the address on to other companies.
+- A vault stays in the record until it holds under $100,000, and then the feeds say that it left. An exit that closed after a day without answers is reported, and an alert needs two nodes.
 - The job that writes the record no longer runs packages from npm.
 
 ## 1.2.0, 27 December 2026

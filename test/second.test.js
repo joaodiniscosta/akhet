@@ -8,11 +8,12 @@ import {
   blockAt,
   eventsOf,
   feed,
-  forget,
+  gap,
   lastKnown,
   latest,
   leaving,
   pack,
+  repaired,
   secondLook,
   targetsOf,
   unpack,
@@ -143,19 +144,43 @@ describe('the record', () => {
   });
 });
 
-it('finds the block of a day even when a network changes how fast it makes them', async () => {
-  // Two seconds a block for the first thousand, then a fifth of a second.
-  const timeOf = async (n) => Math.floor(n <= 1000 ? n * 2 : 2000 + (n - 1000) / 5);
-  for (const time of [100, 1999, 2000, 2001, 2500]) {
-    const n = await blockAt(time, 6000, timeOf);
-    expect(await timeOf(n)).toBeLessThanOrEqual(time);
-    expect(await timeOf(n + 1)).toBeGreaterThan(time);
+it('finds the block of a day in a few questions, even when a network changes how fast it makes them', async () => {
+  // Two seconds a block for the first 40 million, then a fifth of a second, as on Base.
+  const change = 40_000_000;
+  const tip = 77_000_000;
+  let asked = 0;
+  const timeOf = async (n) => {
+    asked += 1;
+    return Math.floor(n <= change ? n * 2 : change * 2 + (n - change) / 5);
+  };
+  const now = await timeOf(tip);
+  for (const back of [1, 30, 85.6, 86, 90, 400]) {
+    asked = 0;
+    const time = now - back * 86400;
+    const n = await blockAt(time, tip, timeOf);
+    expect(asked).toBeLessThan(25);
+    expect(Math.abs((await timeOf(n)) - time)).toBeLessThan(60);
   }
+  expect(await blockAt(now + 5, tip, timeOf)).toBe(tip);
+  // A network that stopped for an hour has no block near some times. The last one before is used.
+  const halted = async (n) => (n <= 500 ? n * 12 : n * 12 + 3600);
+  expect(await blockAt(7000, 1000, halted)).toBe(500);
 });
-it('forgets what was measured before a day, and nothing else', () => {
-  const history = { times: [10, 20, 30], items: { a: { name: 'A', log: 'xyz' } } };
-  expect(forget(history, 20)).toEqual({ times: [20, 30], items: { a: { name: 'A', log: 'yz' } } });
-  expect(forget(history, 99).times).toEqual([]);
+describe('the past of the record', () => {
+  const [early, live] = [Date.UTC(2026, 11, 20, 12) / 1000, Date.UTC(2026, 11, 26, 12) / 1000];
+  const old = { times: [early, live], items: { e: { chain: 1, log: 'xy' }, b: { chain: 8453, log: 'xy' } } };
+  const chains = [{ id: 1 }, { id: 8453 }];
+  it('empties the days of Base that were measured on the wrong dates, once', () => {
+    const fixed = repaired(old);
+    expect([fixed.items.e.log, fixed.items.b.log]).toEqual(['xy', '.y']);
+    const filled = { ...fixed, items: { ...fixed.items, b: { chain: 8453, log: 'zy' } } };
+    expect(repaired(filled)).toBe(filled);
+  });
+  it('fills in only the chain that is missing, at the time the day already has', () => {
+    expect(gap(repaired(old), early + 3600, chains)).toEqual({ time: early, missing: [chains[1]] });
+    expect(gap(old, live, chains).missing).toEqual([]);
+    expect(gap(old, early - 86400, chains)).toEqual({ time: early - 86400, missing: chains });
+  });
 });
 it('keeps measuring a vault that shrinks or is taken off the list, until it holds too little', () => {
   const vault = (at, more) => ({

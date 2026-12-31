@@ -3,7 +3,19 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHAINS, createRpc, id, listed, markets, measure } from './measure.mjs';
-import { blockAt, eventsOf, feed, lastKnown, leaving, pack, secondLook, targetsOf } from './format.mjs';
+import {
+  VERSION,
+  blockAt,
+  eventsOf,
+  feed,
+  gap,
+  lastKnown,
+  leaving,
+  pack,
+  repaired,
+  secondLook,
+  targetsOf,
+} from './format.mjs';
 
 const [folder = 'data', minutes = '0'] = process.argv.slice(2);
 const read = (name, empty) => {
@@ -16,7 +28,7 @@ const read = (name, empty) => {
 const write = (name, text) => writeFileSync(join(folder, name), text);
 mkdirSync(join(folder, 'feeds'), { recursive: true });
 
-const history = read('history.json', { times: [], items: {} });
+const history = repaired(read('history.json', { version: VERSION, times: [], items: {} }));
 const events = read('events.json', []);
 const PAST = 90; // days
 const chains = Object.values(CHAINS);
@@ -39,48 +51,51 @@ const slots = new Map(
     .map((v) => [v.at, v.slot]),
 ); // where each token keeps its balances never changes
 
-async function round(time, blocks, use = rpcs, whole = false, small = []) {
+/** Measures these chains, each at its own block. One that fails gives nothing, and the other still counts. */
+async function round(blocks, use = rpcs, small = []) {
   const results = await Promise.all(
-    chains.map(async (c) => {
-      try {
-        return await measure(c, use[c.id], targets[c.id], blocks[c.id], slots, small);
-      } catch (e) {
-        console.log(`${c.name} at ${blocks[c.id]}: ${e.message}`);
-        return new Map();
-      }
-    }),
+    chains
+      .filter((c) => blocks[c.id])
+      .map(async (c) => {
+        try {
+          return await measure(c, use[c.id], targets[c.id], blocks[c.id], slots, small);
+        } catch (e) {
+          console.log(`${c.name} at ${blocks[c.id]}: ${e.message}`);
+          return new Map();
+        }
+      }),
   );
-  const found = new Map(results.flatMap((m) => [...m]));
-  // A past day with one chain missing is left for a later run, because a day is only filled in once.
-  if (!found.size || (whole && results.some((m) => !m.size))) return null;
-  const k = history.times.findIndex((t) => t > time);
-  const at = k < 0 ? history.times.length : k;
-  history.times.splice(at, 0, time);
-  for (const item of Object.values(history.items)) item.log = item.log.slice(0, at) + '.' + item.log.slice(at);
+  return new Map(results.flatMap((m) => [...m]));
+}
+/** Writes what was found into the record, at a time that may already have the answers of another chain. */
+function put(found, time) {
+  if (!history.times.includes(time)) {
+    const k = history.times.findIndex((t) => t > time);
+    const at = k < 0 ? history.times.length : k;
+    history.times.splice(at, 0, time);
+    for (const item of Object.values(history.items)) item.log = `${item.log.slice(0, at)}.${item.log.slice(at)}`;
+  }
+  const at = history.times.indexOf(time);
+  const isNow = at === history.times.length - 1;
   for (const c of chains)
-    for (const t of targets[c.id]) {
+    for (const { kept, ...t } of targets[c.id]) {
       const key = id(c, t.at);
       const r = found.get(key);
       if (!r) continue;
-      const { kept, ...plain } = t;
-      const item = (history.items[key] ??= { ...plain, log: '.'.repeat(history.times.length) });
-      Object.assign(
-        item,
-        { name: t.name, slot: slots.get(t.at) },
-        at === history.times.length - 1 ? { all: r.all, of: r.of } : {},
-      );
-      if (at === history.times.length - 1) delete item.left; // it's back
+      const item = (history.items[key] ??= { ...t, log: '.'.repeat(history.times.length) });
+      Object.assign(item, { name: t.name, slot: slots.get(t.at) }, isNow ? { all: r.all, of: r.of } : {});
+      if (isNow) delete item.left; // it's back
       item.log = item.log.slice(0, at) + pack(r) + item.log.slice(at + 1);
     }
-  return found;
 }
 
 const time = Math.floor(Date.now() / 1000);
 const last = history.times.length - 1;
 const before = lastKnown(history.items);
 const small = [];
-const found = await round(time, tips, rpcs, false, small);
-if (!found) throw new Error('Nothing could be measured');
+const found = await round(tips, rpcs, small);
+if (!found.size) throw new Error('Nothing could be measured');
+put(found, time);
 
 // An alert goes out only if a new measurement, a few blocks later and from another node first, says the same.
 const changed = [...eventsOf(before, found, history.items, time), ...leaving(small, history.items, time)];
@@ -132,34 +147,41 @@ console.log(
 );
 
 if (Number(minutes)) {
-  // The free nodes that keep old blocks: dRPC for Ethereum, PublicNode for Base.
-  // Both limit how often they can be asked, so this goes slowly, waits when told to, and leaves the rest for the next run.
+  // The free nodes that keep old blocks. They limit how often they can be asked, so this goes slowly, waits when told
+  // to, and leaves the rest for the next run.
   const patient = { timeout: 25000, pause: 1500, tries: 6, lanes: 2, loose: true };
-  const old = {
-    1: createRpc(
-      CHAINS[1].nodes.filter((n) => /drpc/.test(n.url)),
-      patient,
-    ),
-    8453: createRpc(
-      CHAINS[8453].nodes.filter((n) => /publicnode|base\.org/.test(n.url)),
-      patient,
-    ),
-  };
-  const start = Date.now();
-  for (let back = 1; back <= PAST && Date.now() - start < Number(minutes) * 60000; back++) {
-    const then = time - back * 86400;
-    if (history.times.some((t) => Math.floor(t / 86400) === Math.floor(then / 86400))) continue;
-    const began = Date.now();
-    const past = await round(
-      then,
-      Object.fromEntries(
-        await Promise.all(chains.map(async (c) => [c.id, await blockAt(then, tips[c.id], rpcs[c.id].time)])),
+  const old = Object.fromEntries(
+    chains.map((c) => [
+      c.id,
+      createRpc(
+        c.nodes.filter((n) => /drpc|tenderly|base\.org/.test(n.url)),
+        patient,
       ),
-      old,
-      true,
-    );
+    ]),
+  );
+  const start = Date.now();
+  // Each day is looked for from the one after it, which is much closer than today.
+  const near = { ...tips };
+  const failed = Object.fromEntries(chains.map((c) => [c.id, 0]));
+  for (let back = 1; back <= PAST && Date.now() - start < Number(minutes) * 60000; back++) {
+    const { time: then, missing } = gap(history, time - back * 86400, chains);
+    const blocks = {};
+    for (const c of missing.filter((m) => failed[m.id] < 2)) {
+      try {
+        blocks[c.id] = near[c.id] = await blockAt(then, near[c.id], old[c.id].time);
+      } catch (e) {
+        console.log(`${c.name}, ${new Date(then * 1000).toISOString().slice(0, 10)}: ${e.message}`);
+        failed[c.id] += 1;
+      }
+    }
+    if (!Object.keys(blocks).length) continue;
+    const began = Date.now();
+    const past = await round(blocks, old);
+    for (const c of missing.filter((m) => blocks[m.id]))
+      failed[c.id] = [...past.keys()].some((key) => key.startsWith(`${c.slug}:`)) ? 0 : failed[c.id] + 1;
+    if (past.size) put(past, then);
     console.log(
-      `${new Date(then * 1000).toISOString().slice(0, 10)}: ${past?.size ?? 0} measured in ${Math.round((Date.now() - began) / 1000)} s`,
+      `${new Date(then * 1000).toISOString().slice(0, 10)}: ${past.size} measured in ${Math.round((Date.now() - began) / 1000)} s, at ${JSON.stringify(blocks)}`,
     );
     write('history.json', JSON.stringify(history));
   }

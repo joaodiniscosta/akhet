@@ -39,27 +39,52 @@ export function targetsOf(listed, items) {
 export const secondLook = ([first, ...others]) => [...others, first];
 
 /**
- * The last block made by a given time. It's looked for, never worked out from a block time: Base went from 2 seconds to
- * a fifth of a second, and ninety days of its past were measured in nine.
+ * A block made within a minute of a given time, at or before `tip`. It's looked for, never worked out from a block time:
+ * Base went from 2 seconds to a fifth of a second, and ninety days of its past were measured in nine.
  */
 export async function blockAt(time, tip, timeOf) {
-  let low = 1;
-  let high = tip;
-  while (high - low > 1) {
-    const middle = Math.floor((low + high) / 2);
-    if ((await timeOf(middle)) <= time) low = middle;
-    else high = middle;
+  const see = async (n) => ({ n, t: await timeOf(n) });
+  let high = await see(tip);
+  if (high.t <= time) return tip;
+  let low = null;
+  const { t: ago } = await see(Math.max(1, tip - 1000));
+  let pace = Math.max((high.t - ago) / 1000, 0.01); // seconds a block, near `high`
+  for (let i = 1; ; i++) {
+    if (high.n - (low?.n ?? 0) <= 1) return low?.n ?? 1;
+    // Guess from the pace, and now and then just take the middle, in case the pace changed on the way.
+    const guess = low && i % 3 === 0 ? (low.n + high.n) / 2 : high.n - (high.t - time) / pace;
+    const at = await see(Math.min(high.n - 1, Math.max((low?.n ?? 0) + 1, Math.round(guess))));
+    if (Math.abs(at.t - time) < 60) return at.n;
+    if (at.t <= time) low = at;
+    else {
+      if (!low) pace = Math.max((high.t - at.t) / (high.n - at.n), 0.01);
+      high = at;
+    }
+    if (low) pace = (high.t - low.t) / (high.n - low.n);
   }
-  return low;
 }
 
-/** The record without the measurements before a time, so that those days are measured again. */
-export function forget({ times, items }, before) {
-  const from = times.findIndex((t) => t >= before);
-  const cut = from < 0 ? times.length : from;
+/** A past day: the time it has in the record, or `then` if it has none, and the chains that have no answers for it. */
+export function gap({ times, items }, then, chains) {
+  const day = (t) => Math.floor(t / DAY);
+  const at = times.flatMap((t, i) => (day(t) === day(then) ? [i] : []));
+  const has = (c) => Object.values(items).some((item) => item.chain === c.id && at.some((i) => item.log[i] !== '.'));
+  return { time: at.length ? times[at[0]] : then, missing: chains.filter((c) => !has(c)) };
+}
+
+export const VERSION = 2;
+const FIRST = Date.UTC(2026, 11, 26) / 1000; // the days before this one were filled in later
+/** Version 1 filled in Base's past from the wrong days. That part is emptied, and later runs fill it in again. */
+export function repaired(history) {
+  if (history.version === VERSION) return history;
+  const cut = history.times.filter((t) => t < FIRST).length;
+  const empty = (item) => ({ ...item, log: '.'.repeat(cut) + item.log.slice(cut) });
   return {
-    times: times.slice(cut),
-    items: Object.fromEntries(Object.entries(items).map(([key, item]) => [key, { ...item, log: item.log.slice(cut) }])),
+    version: VERSION,
+    times: history.times,
+    items: Object.fromEntries(
+      Object.entries(history.items).map(([key, item]) => [key, item.chain === 8453 ? empty(item) : item]),
+    ),
   };
 }
 
