@@ -563,6 +563,12 @@ describe('reading replies and names', () => {
     expect(vouched.found[0].known).toBe(false);
     expect((await check(honest)).info.disputed).toBe(0);
   });
+  it('still compares nodes when a token burns all the gas', async () => {
+    const honest = { [BAD]: { balanceOf: burnGas }, [CASH]: cash, [VAULT]: vault(10n ** 12n) };
+    const lying = chain({ ...honest, [VAULT]: token() });
+    const hides = (real) => (u, i) => (u === 'https://one' ? lying.fetch(u, i) : real(u, i));
+    expect((await check(honest, { fetch: hides })).info.disputed).toBeGreaterThan(0);
+  });
   it('loses only the token that answers each node differently', async () => {
     let n = 0n;
     const { found, info } = await check({ [BAD]: { balanceOf: () => ++n }, ...VAULTED });

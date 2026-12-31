@@ -46,7 +46,8 @@ export function paired(rpc: Rpc): Paired {
     alone: false,
     async call(calls, block) {
       const answers = await rpc.call(calls, block);
-      answers.nodes.forEach((n) => used.add(n));
+      // A node that couldn't answer is still free to give a second opinion on the rest.
+      answers.nodes.forEach((n, i) => answers.replies[i].status !== 'unknown' && used.add(n));
       return answers;
     },
     other: {
