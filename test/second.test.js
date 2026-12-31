@@ -4,7 +4,19 @@ import { drill } from '../src/engine/drill.ts';
 import { encodeFunctionData } from 'viem';
 import { plan, second } from '../src/engine/second.ts';
 import { totals } from '../src/engine/totals.ts';
-import { blockAt, eventsOf, feed, forget, lastKnown, latest, pack, secondLook, unpack } from '../history/format.mjs';
+import {
+  blockAt,
+  eventsOf,
+  feed,
+  forget,
+  lastKnown,
+  latest,
+  leaving,
+  pack,
+  secondLook,
+  targetsOf,
+  unpack,
+} from '../history/format.mjs';
 import { OWNER, at, chain, token, vaultV2 } from './fake.js';
 
 const CASH = at(0xca);
@@ -144,6 +156,37 @@ it('forgets what was measured before a day, and nothing else', () => {
   const history = { times: [10, 20, 30], items: { a: { name: 'A', log: 'xyz' } } };
   expect(forget(history, 20)).toEqual({ times: [20, 30], items: { a: { name: 'A', log: 'yz' } } });
   expect(forget(history, 99).times).toEqual([]);
+});
+it('keeps measuring a vault that shrinks or is taken off the list, until it holds too little', () => {
+  const vault = (at, more) => ({
+    chain: 1,
+    at,
+    asset: '0xa',
+    name: at,
+    type: 'v2',
+    log: 'x',
+    all: 5,
+    of: 3,
+    slot: 1,
+    ...more,
+  });
+  const items = {
+    'ethereum:0x1': vault('0x1'),
+    'ethereum:0x2': vault('0x2'),
+    'ethereum:0x3': vault('0x3', { left: 9 }),
+  };
+  const listed = ['0x1', '0x4'].map((at) => ({ chain: 1, at, asset: '0xa', name: at, type: 'v2' }));
+  const targets = targetsOf(listed, items);
+  expect(targets.map((t) => [t.at, Boolean(t.kept)])).toEqual([
+    ['0x1', true],
+    ['0x4', false],
+    ['0x2', true], // gone from the list, and still measured
+  ]);
+  expect(targets[2]).toEqual({ chain: 1, at: '0x2', asset: '0xa', name: '0x2', type: 'v2', kept: true });
+  const [event, ...more] = leaving(['ethereum:0x2', 'ethereum:0x3', 'ethereum:0x9'], items, 7);
+  expect(more).toEqual([]); // said once
+  expect(event).toMatchObject({ key: 'ethereum:0x2', kind: 'left', time: 7 });
+  expect(event.text).toContain('under $100,000');
 });
 it('has another node make the second measurement before an alert', () =>
   expect(secondLook(['one', 'two', 'three'])).toEqual(['two', 'three', 'one']));

@@ -21,6 +21,20 @@ export const lastKnown = (items) =>
     Object.entries(items).map(([key, { log }]) => [key, unpack([...log].findLast((char) => char !== '.'))]),
   );
 
+/**
+ * What to measure: everything listed, and everything that was in the record and hasn't left it. A vault that people are
+ * running from shrinks and gets delisted, so a list of today would drop it just when its exit closes.
+ */
+export function targetsOf(listed, items) {
+  const keyOf = (t) => `${t.chain === 1 ? 'ethereum' : 'base'}:${t.at}`;
+  const now = new Set(listed.map(keyOf));
+  const before = Object.entries(items).filter(([key, item]) => !now.has(key) && !item.left);
+  return [
+    ...listed.map((t) => (items[keyOf(t)] && !items[keyOf(t)].left ? { ...t, kept: true } : t)),
+    ...before.map(([, { log, all, of, slot, left, ...t }]) => ({ ...t, kept: true })),
+  ];
+}
+
 /** The nodes for the second measurement: the one that gave the first comes last, so one node can't raise an alert alone. */
 export const secondLook = ([first, ...others]) => [...others, first];
 
@@ -70,6 +84,17 @@ export function eventsOf(before, found, items, time) {
   }
   return out;
 }
+
+/** Exits that hold too little to be measured any more. It's said once, so that nobody waits for an alert that can't come. */
+export const leaving = (small, items, time) =>
+  small
+    .filter((key) => items[key] && !items[key].left)
+    .map((key) => ({
+      time,
+      key,
+      kind: 'left',
+      text: `${where(items[key])}: it holds under $100,000 now, so it’s no longer measured.`,
+    }));
 
 const xml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);

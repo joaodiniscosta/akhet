@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHAINS, createRpc, id, listed, markets, measure } from './measure.mjs';
-import { blockAt, eventsOf, feed, lastKnown, pack, secondLook } from './format.mjs';
+import { blockAt, eventsOf, feed, lastKnown, leaving, pack, secondLook, targetsOf } from './format.mjs';
 
 const [folder = 'data', minutes = '0'] = process.argv.slice(2);
 const read = (name, empty) => {
@@ -28,29 +28,22 @@ try {
   vaults = await listed();
 } catch (e) {
   console.log(`The vault list didn't load (${e.message}), so the last one is used.`);
-  vaults = Object.values(history.items)
-    .filter((v) => v.type !== 'market')
-    .map(({ log, all, of, slot, ...v }) => v);
+  vaults = [];
 }
-const targets = Object.fromEntries(
-  await Promise.all(
-    chains.map(async (c) => [
-      c.id,
-      [...vaults.filter((v) => v.chain === c.id), ...(await markets(c, rpcs[c.id], tips[c.id]))],
-    ]),
-  ),
-);
+const assets = await Promise.all(chains.map((c) => markets(c, rpcs[c.id], tips[c.id])));
+const wanted = targetsOf([...vaults, ...assets.flat()], history.items);
+const targets = Object.fromEntries(chains.map((c) => [c.id, wanted.filter((t) => t.chain === c.id)]));
 const slots = new Map(
   Object.values(history.items)
     .filter((v) => v.slot !== undefined)
     .map((v) => [v.at, v.slot]),
 ); // where each token keeps its balances never changes
 
-async function round(time, blocks, use = rpcs, whole = false) {
+async function round(time, blocks, use = rpcs, whole = false, small = []) {
   const results = await Promise.all(
     chains.map(async (c) => {
       try {
-        return await measure(c, use[c.id], targets[c.id], blocks[c.id], slots);
+        return await measure(c, use[c.id], targets[c.id], blocks[c.id], slots, small);
       } catch (e) {
         console.log(`${c.name} at ${blocks[c.id]}: ${e.message}`);
         return new Map();
@@ -69,12 +62,14 @@ async function round(time, blocks, use = rpcs, whole = false) {
       const key = id(c, t.at);
       const r = found.get(key);
       if (!r) continue;
-      const item = (history.items[key] ??= { ...t, log: '.'.repeat(history.times.length) });
+      const { kept, ...plain } = t;
+      const item = (history.items[key] ??= { ...plain, log: '.'.repeat(history.times.length) });
       Object.assign(
         item,
         { name: t.name, slot: slots.get(t.at) },
         at === history.times.length - 1 ? { all: r.all, of: r.of } : {},
       );
+      if (at === history.times.length - 1) delete item.left; // it's back
       item.log = item.log.slice(0, at) + pack(r) + item.log.slice(at + 1);
     }
   return found;
@@ -83,23 +78,26 @@ async function round(time, blocks, use = rpcs, whole = false) {
 const time = Math.floor(Date.now() / 1000);
 const last = history.times.length - 1;
 const before = lastKnown(history.items);
-const found = await round(time, tips);
+const small = [];
+const found = await round(time, tips, rpcs, false, small);
 if (!found) throw new Error('Nothing could be measured');
 
 // An alert goes out only if a new measurement, a few blocks later and from another node first, says the same.
-const changed = eventsOf(before, found, history.items, time);
+const changed = [...eventsOf(before, found, history.items, time), ...leaving(small, history.items, time)];
 if (last >= 0 && changed.length) {
   const again = new Map();
+  const smaller = [];
   for (const c of chains) {
     const other = createRpc(secondLook(c.nodes), { timeout: 25000, loose: true });
     const mine = targets[c.id].filter((t) => changed.some((e) => e.key === id(c, t.at)));
     if (mine.length)
-      for (const [k, v] of await measure(c, other, mine, await other.block(), slots).catch(() => new Map()))
+      for (const [k, v] of await measure(c, other, mine, await other.block(), slots, smaller).catch(() => new Map()))
         again.set(k, v);
   }
-  const sure = eventsOf(before, again, history.items, time).filter((e) =>
+  const sure = [...eventsOf(before, again, history.items, time), ...leaving(smaller, history.items, time)].filter((e) =>
     changed.some((x) => x.key === e.key && x.kind === e.kind),
   );
+  for (const e of sure.filter((x) => x.kind === 'left')) history.items[e.key].left = time;
   events.unshift(...sure);
   for (const e of sure) console.log(`${e.kind}: ${e.text}`);
   const { TELEGRAM_TOKEN: token, TELEGRAM_CHAT: chat } = process.env;

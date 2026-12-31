@@ -197,8 +197,9 @@ export default function History({ record, failed }) {
       </div>
       <p className="proof">
         “Largest exit” is the largest of $10,000, $100,000, $1 million and $10 million that worked, at the prices of the
-        day. The past was measured once a day from old blocks, and the present every few hours. Vaults that Morpho no
-        longer lists aren’t in it, so the past can look a little better than it was. The full record is public, in{' '}
+        day. The past was measured once a day from old blocks, and the present every few hours. An exit stays in the
+        record until it holds under $100,000, even if Morpho stops listing it. The days before the record began cover
+        only what was listed when it did, so they can look a little better than they were. The full record is public, in{' '}
         <a href="https://github.com/joaodiniscosta/akhet/tree/data">the data branch</a>.
       </p>
     </section>
