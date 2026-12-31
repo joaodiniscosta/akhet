@@ -78,6 +78,12 @@ proxies.forEach((at, i) => {
   const asset = decode('asset', assets[i])?.toLowerCase();
   if (asset) targets.push({ group: 'Euler', at, asset, kind: 'vault', forced: false });
 });
+// The savings vaults that Akhet recognises by address.
+const savings = Object.keys(chain.vaults ?? {});
+const inside = await read(savings.map((to) => ({ to, data: encode('asset') })));
+savings.forEach((at, i) =>
+  targets.push({ group: 'Savings', at, asset: decode('asset', inside[i]).toLowerCase(), kind: 'vault', forced: false }),
+);
 for (const r of reserves)
   targets.push({
     group: chain.pools[r.pool],
@@ -175,7 +181,7 @@ async function refresh(cases) {
       forced: Boolean(forced),
       unit: c.unit,
       price: c.price,
-      known: true,
+      known: i % 2 === 0, // the others are asked again as a plain account, as for a contract nobody vouches for
     };
   });
 }
@@ -467,6 +473,43 @@ for (let k = 0; k < cases.length; k += SIZE) {
     log('chunk failed:', e.message);
     for (const c of chunk) c.truth = { ...c.truth, fault: c.truth?.fault ?? e.message.slice(0, 200) };
   }
+}
+// Every deposit of the treasury that could leave, one after another on the same fork: does the total really come out?
+try {
+  const real = cases.filter((c) => c.owner === TREASURY && c.p && isYes(c.answers?.[newest] ?? {}));
+  block = await rpc.block();
+  memory.clear();
+  await refresh(real);
+  const f = await fork(block);
+  await f.ask('anvil_setBalance', [TREASURY, '0x56bc75e2d63100000']);
+  let [said, got, worked] = [0, 0, 0];
+  for (const c of real) {
+    const a = c.answers[newest];
+    const usd = (n) => (Number(n) / 10 ** c.unit.decimals) * c.price;
+    const holds = async () =>
+      num(await f.ask('eth_call', [{ to: c.asset, data: encode('balanceOf', [TREASURY]) }, 'latest']));
+    const before = await holds();
+    const { to, data } = exitCall(c.p, TREASURY, a.verdict === 'open' ? c.balance : a.out);
+    const hash = await f
+      .ask('eth_sendTransaction', [{ from: TREASURY, to, data, gas: numberToHex(GAS) }])
+      .catch(() => null);
+    let receipt = null;
+    for (let i = 0; hash && !receipt && i < 600; i++) {
+      receipt = await f.ask('eth_getTransactionReceipt', [hash]);
+      if (!receipt) await new Promise((r) => setTimeout(r, 50));
+    }
+    const arrived = receipt?.status === '0x1' ? (await holds()) - before : 0n;
+    said += usd(a.receive);
+    got += usd(arrived);
+    if (arrived * 1000n >= a.receive * 999n) worked += 1;
+    else log(`together: ${c.unit.symbol} in ${c.group} paid ${arrived} of ${a.receive}`);
+  }
+  f.stop();
+  console.log(
+    `TOGETHER ${worked} of ${real.length} exits still paid after the ones before, $${Math.round(got)} of $${Math.round(said)}`,
+  );
+} catch (e) {
+  log('together failed:', e.message);
 }
 for (const minutes of (process.env.LATER ?? '5').split(',').map(Number)) {
   await new Promise((r) => setTimeout(r, minutes * 60000));

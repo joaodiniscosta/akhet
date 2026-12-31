@@ -14,6 +14,14 @@ const TREASURY = {
 }; // Aave's own
 const VAULT = '0x093272C07700d3cA5301C3Bf9B3A392624179E2F'; // a listed Morpho vault on Ethereum
 const USDC = { 1: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', 8453: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' };
+/** The vaults in the public record, as the page asks for them. */
+const recorded = (chain) => async () => {
+  const response = await fetch('https://raw.githubusercontent.com/joaodiniscosta/akhet/data/history.json');
+  const { items } = await response.json();
+  return Object.values(items)
+    .filter((v) => v.chain === chain.id && v.type !== 'market')
+    .map((v) => v.at);
+};
 const problems = [];
 const must = (ok, what) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
@@ -78,6 +86,7 @@ for (const chain of Object.values(CHAINS)) {
       found.forEach((p) => rows.set(p, { verdict: 'waiting' }));
     },
     onResult: (p, r) => rows.set(p, r),
+    vaults: recorded(chain),
   });
   const all = [...rows].map(([p, r]) => ({ p, r }));
   const sum = totals(all);

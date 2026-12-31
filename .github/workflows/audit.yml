@@ -4,7 +4,7 @@ name: Audit matrix
 on:
   push:
     branches: ['audit/**']
-    paths: ['audit/**', '.github/workflows/audit.yml', 'src/engine/**']
+    paths: ['audit/**', '.github/workflows/audit.yml', 'src/**', 'history/**', 'test/browser/**']
 permissions:
   contents: read
 jobs:
@@ -42,3 +42,56 @@ jobs:
         with: { node-version: 24 }
       - run: npm ci --ignore-scripts
       - run: npm run live
+  # The same steps as before a release, in both browsers.
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:browser
+  # The History job on a copy of the record. Nothing is saved: this workflow can't write.
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, ref: data, path: data }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+      - run: cp -r data before
+      - run: node history/record.mjs data 25
+      - run: node audit/record.mjs before data
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: record
+          path: |
+            data/*.json
+            data/*.xml
+            data/feeds/*.xml
+          if-no-files-found: error
+          retention-days: 1
+  # The second half of that job, up to the point where it would push.
+  save:
+    needs: record
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, ref: data }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: { name: record }
+      - run: |
+          git add -- '*.json' '*.xml'
+          echo "SAVE $(git diff --cached --shortstat)"
+          git diff --cached --name-only | grep -vE '^(history|events)\.json$|^feed\.xml$|^feeds/[a-z]+-0x[0-9a-f]{40}\.xml$' && exit 1 || echo "SAVE only the record's own files"
