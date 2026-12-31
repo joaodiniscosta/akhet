@@ -250,6 +250,27 @@ describe('money', () => {
     const fake = vault(-1n, { held: 10n ** 12n * 10n ** 18n });
     expect(await sum({ [CASH]: cash, [VAULT]: fake })).toMatchObject({ all: 0, free: 0, claims: 1 });
   });
+  it('adds nothing for a deposit that is waiting or got no answer, and counts it', () => {
+    const p = { price: 1, unit: { decimals: 0 }, value: 100n, known: true };
+    const rows = [
+      { p, r: { verdict: 'waiting' } },
+      { p, r: { verdict: 'unknown' } },
+      { p, r: { verdict: 'partial', receive: 40n, forced: { receive: 90n } } },
+      { p, r: { verdict: 'open', receive: 100n } },
+      { p: { ...p, price: null }, r: { verdict: 'open', receive: 100n } },
+    ];
+    expect(totals(rows)).toEqual({
+      free: 140,
+      second: 50,
+      all: 200,
+      lost: 0,
+      counted: 2,
+      unpriced: 1,
+      claims: 0,
+      unanswered: 1,
+      waiting: 1,
+    });
+  });
   it('says when a deposit has no price', async () => {
     expect(await sum({ [CASH]: cash, [VAULT]: vault(10n ** 12n), ...vouched }, {})).toMatchObject({
       counted: 0,
@@ -437,6 +458,16 @@ describe('reading replies and names', () => {
     const { found, info } = await check({ [BAD]: { balanceOf: () => ++n }, ...VAULTED });
     expect(found.map((r) => r.verdict)).toEqual(['open']);
     expect(info.disputed).toBe(1);
+  });
+  it('does not accept a second opinion with another amount, for a full or a partial exit', async () => {
+    for (const free of [10n ** 12n, 400_000000n]) {
+      const honest = { [CASH]: cash, [VAULT]: vault(free) };
+      const less = chain({ [CASH]: cash, [VAULT]: vault(free, { pays: () => 5n }) });
+      const {
+        found: [r],
+      } = await check(honest, { fetch: (real) => (u, i) => (u === 'https://two' ? less.fetch(u, i) : real(u, i)) });
+      expect(r).toMatchObject({ verdict: 'unknown', why: 'disagree' });
+    }
   });
   it('never counts a node as the second opinion on its own answer', async () => {
     let asked = 0;

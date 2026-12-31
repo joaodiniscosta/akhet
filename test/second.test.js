@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRpc } from '../src/engine/rpc.ts';
 import { drill } from '../src/engine/drill.ts';
-import { plan } from '../src/engine/second.ts';
+import { encodeFunctionData } from 'viem';
+import { plan, second } from '../src/engine/second.ts';
 import { totals } from '../src/engine/totals.ts';
 import { eventsOf, feed, lastKnown, latest, pack, secondLook, unpack } from '../history/format.mjs';
 import { OWNER, at, chain, token, vaultV2 } from './fake.js';
@@ -13,7 +14,7 @@ const nodes = [
   { url: 'http://two', batch: 1 },
 ];
 const M = 1_000000n;
-async function leave(settings) {
+async function leave(settings, lie = (fetch) => fetch) {
   const { vault, ...rest } = vaultV2({ asset: CASH, held: 1000n * M, idle: 0n, ...settings });
   const { fetch } = chain({ [CASH]: token({ balances: {} }), [VAULT]: vault, ...rest });
   const position = {
@@ -27,7 +28,7 @@ async function leave(settings) {
     known: true,
     price: 1,
   };
-  return { position, r: await drill(createRpc(nodes, { fetch, pause: 0 }), position, OWNER, 1000) };
+  return { position, r: await drill(createRpc(nodes, { fetch: lie(fetch), pause: 0 }), position, OWNER, 1000) };
 }
 
 describe('the second way out', () => {
@@ -55,6 +56,25 @@ describe('the second way out', () => {
   });
   it('says nothing when there is no cash anywhere', async () => {
     expect((await leave({ markets: [{ cash: 1n }] })).r.forced).toBeNull();
+  });
+  it('is dropped when a second node says it pays something else, or nothing', async () => {
+    const pays = (much) => async (u, i) => {
+      const { fetch } = chain({
+        [CASH]: token({ balances: {} }),
+        [VAULT]: {
+          ...vaultV2({ asset: CASH, held: 1000n * M, idle: 0n, markets: [{ cash: 1n }] }).vault,
+          pays: () => much,
+        },
+      });
+      return fetch(u, i);
+    };
+    const selector = encodeFunctionData({ abi: second, functionName: 'multicall', args: [[]] }).slice(2, 10);
+    for (const much of [0n, 7n]) {
+      const lie = (fetch) => (u, i) =>
+        u === 'http://two' && i.body.includes('"code"') && i.body.includes(selector) ? pays(much)(u, i) : fetch(u, i);
+      const { r } = await leave({ markets: [{ cash: 5000n * M }] }, lie);
+      expect(r).toMatchObject({ verdict: 'shut', forced: null });
+    }
   });
   it('is not offered when withdrawals are paused', async () => {
     expect(
