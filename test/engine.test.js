@@ -324,6 +324,14 @@ describe('money', () => {
     ];
     expect(headline(totals(rows('open')), true)).toBe('All $100 could leave now');
     expect(headline(totals(rows('shut')), true)).toBe('$100 of $100 could leave now, and 1 stuck without a price');
+    const [known, stuck] = rows('shut');
+    const strange = (verdict) => ({ p: { ...p, price: 1, known: false }, r: { verdict, receive: 50n } });
+    expect(headline(totals([strange('open'), stuck]), true)).toBe(
+      '$50.00 could leave now, from contracts Akhet doesn’t recognise, and 1 stuck without a price',
+    );
+    expect(headline(totals([known, strange('shut')]), true)).toBe(
+      'All $100 in contracts Akhet recognises could leave now',
+    );
   });
   it('notices when two deposits might need the same cash', () => {
     const row = (asset, verdict, chain = 1) => ({ p: { chain, asset }, r: { verdict } });

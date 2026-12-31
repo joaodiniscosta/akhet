@@ -2,14 +2,16 @@ import { dollars, percent } from './format.js';
 
 /** The answer in one line. `whole` is whether everything the address holds was found. */
 export function headline(sum, whole) {
-  if (!sum.counted) return `${dollars(sum.unsure)} could leave now, from contracts Akhet doesn’t recognise`;
   // A price can go missing on any day. What's stuck without one can't be in the dollars, so it's said in words.
-  if (sum.stuck)
-    return `${dollars(sum.free)} of ${dollars(sum.all)} could leave now, and ${sum.stuck} stuck without a price`;
+  const more = sum.stuck ? `, and ${sum.stuck} stuck without a price` : '';
+  if (!sum.counted) return `${dollars(sum.unsure)} could leave now, from contracts Akhet doesn’t recognise${more}`;
+  if (more) return `${dollars(sum.free)} of ${dollars(sum.all)} could leave now${more}`;
   if (sum.all - sum.free < Math.max(0.01, sum.all * 0.0001))
-    return whole && !sum.unanswered
-      ? `All ${dollars(sum.all)} could leave now`
-      : `All ${dollars(sum.all)} found so far could leave now`;
+    return !whole || sum.unanswered
+      ? `All ${dollars(sum.all)} found so far could leave now`
+      : sum.claims
+        ? `All ${dollars(sum.all)} in contracts Akhet recognises could leave now` // and something else is stuck
+        : `All ${dollars(sum.all)} could leave now`;
   return `${dollars(sum.free)} of ${dollars(sum.all)} could leave now`;
 }
 
