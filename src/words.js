@@ -23,6 +23,11 @@ export function mayCompete(rows) {
   });
 }
 
+const LATIN = /\p{Script=Latin}/u;
+const OTHER = /(?!\p{Script=Latin})\p{L}/u;
+/** Whether a name mixes alphabets. A Cyrillic К looks like a Latin one, so a name can pass for another. */
+export const mixes = (name) => LATIN.test(name) && OTHER.test(name.replace(/[µΞξτ]/g, ''));
+
 /** One or two words for the table. */
 export function status(r) {
   return { open: 'All', partial: percent(r.share), shut: 'None', unknown: 'No answer', waiting: 'Testing' }[r.verdict];

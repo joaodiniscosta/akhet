@@ -6,6 +6,7 @@ import { useSort } from './sort.jsx';
 import { CHAINS } from './engine/chains.ts';
 import { DAYS, RECORD, SIZE, feedOf } from './record.js';
 import { dollars } from './format.js';
+import { mixes } from './words.js';
 
 const FIRST = 25;
 const SIZES = ['Under $10,000', '$10,000', '$100,000', '$1 million', '$10 million'];
@@ -139,7 +140,7 @@ export default function History({ record, failed }) {
               {shown.map((e) => (
                 <tr key={e.key}>
                   <th scope="row">
-                    {e.name}
+                    {e.name} {mixes(e.name) && <span className="note">Look-alike letters</span>}
                     <span className="place">
                       {e.type === 'market' ? 'Aave V3' : 'Morpho'}, {CHAINS[e.chain].name}
                     </span>

@@ -10,7 +10,7 @@ import { feedOf, keyOf } from './record.js';
 import { CHAINS, totals } from './engine/index.ts';
 import { usd } from './engine/prices.ts';
 import { amount, dollars, percent } from './format.js';
-import { because, byHand, headline, mayCompete, reason, status } from './words.js';
+import { because, byHand, headline, mayCompete, mixes, reason, status } from './words.js';
 
 const FIRST = 25;
 const money = (p, value) => (p.price === null ? amount(value, p.unit) : dollars(usd(p, value)));
@@ -225,7 +225,8 @@ const Row = memo(function Row({ p, r, owner, past, isActive, isOpen, onToggle, o
           </button>
         </th>
         <td className="where">
-          {p.title} {!p.known && <span className="note">Unrecognised</span>}
+          {p.title} {!p.known && <span className="note">Unrecognised</span>}{' '}
+          {mixes(p.title) && <span className="note">Look-alike letters</span>}
         </td>
         <td className="net">{CHAINS[p.chain].name}</td>
         <td className="n">{dollars(usd(p, p.value))}</td>

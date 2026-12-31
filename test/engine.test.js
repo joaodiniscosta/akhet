@@ -1,4 +1,4 @@
-import { because, headline, mayCompete, reason } from '../src/words.js';
+import { because, headline, mayCompete, mixes, reason } from '../src/words.js';
 import { describe, expect, it } from 'vitest';
 import { checkChain } from '../src/engine/index.ts';
 import { createRpc, readReply } from '../src/engine/rpc.ts';
@@ -463,6 +463,14 @@ describe('reading replies and names', () => {
     'keeps the name “%s”',
     (name) => expect(tidy(name)).toBe(name),
   );
+  it.each([
+    ['К3 cbMaxxxing USDC', true], // a real vault: its K is Cyrillic
+    ['Ааve V3', true],
+    ['Gauntlet USDC Prime', false],
+    ['Žižkov Vault', false],
+    ['Хранилище', false],
+    ['ΞTH Prime', false],
+  ])('knows whether “%s” mixes alphabets', (name, is) => expect(mixes(name)).toBe(is));
   it('reads old and new refusal formats', () => {
     expect(readRefusal('0x6679996d').kind).toBe('debt');
     expect(readRefusal('0x').kind).toBe('silent');
