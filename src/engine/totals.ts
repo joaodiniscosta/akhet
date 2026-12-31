@@ -10,8 +10,9 @@ export interface Row {
 /**
  * Adds everything up in dollars, for the contracts that Akhet recognises. Anyone can write a token that claims to hold
  * a million dollars and never pays, or one that pays only when it sees that it's in a simulation, and there will always
- * be some way to tell. What arrived from those is in `unsure`, and what didn't is counted in `claims`. Money that a full exit should have paid and didn't is `lost`.
- * A deposit that's stuck and has no price can't be added, so it's counted in `stuck`.
+ * be some way to tell. What arrived from those is in `unsure`, and what didn't is counted in `claims`. Money that a full
+ * exit should have paid and didn't is `lost`. A deposit that's stuck and has no price can't be added, so it's counted
+ * in `stuck`.
  */
 export function totals(rows: Row[]) {
   const sum = {
