@@ -24,6 +24,31 @@ export const lastKnown = (items) =>
 /** The nodes for the second measurement: the one that gave the first comes last, so one node can't raise an alert alone. */
 export const secondLook = ([first, ...others]) => [...others, first];
 
+/**
+ * The last block made by a given time. It's looked for, never worked out from a block time: Base went from 2 seconds to
+ * a fifth of a second, and ninety days of its past were measured in nine.
+ */
+export async function blockAt(time, tip, timeOf) {
+  let low = 1;
+  let high = tip;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if ((await timeOf(middle)) <= time) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+
+/** The record without the measurements before a time, so that those days are measured again. */
+export function forget({ times, items }, before) {
+  const from = times.findIndex((t) => t >= before);
+  const cut = from < 0 ? times.length : from;
+  return {
+    times: times.slice(cut),
+    items: Object.fromEntries(Object.entries(items).map(([key, item]) => [key, { ...item, log: item.log.slice(cut) }])),
+  };
+}
+
 export const NAMES = ['under $10,000', '$10,000', '$100,000', '$1 million', '$10 million'];
 const KEY = 2; // alerts are about the $100,000 exit
 

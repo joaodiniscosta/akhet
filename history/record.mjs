@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHAINS, createRpc, id, listed, markets, measure } from './measure.mjs';
-import { eventsOf, feed, lastKnown, pack, secondLook } from './format.mjs';
+import { blockAt, eventsOf, feed, lastKnown, pack, secondLook } from './format.mjs';
 
 const [folder = 'data', minutes = '0'] = process.argv.slice(2);
 const read = (name, empty) => {
@@ -18,7 +18,6 @@ mkdirSync(join(folder, 'feeds'), { recursive: true });
 
 const history = read('history.json', { times: [], items: {} });
 const events = read('events.json', []);
-const perDay = { 1: 7200, 8453: 43200 };
 const PAST = 90; // days
 const chains = Object.values(CHAINS);
 const rpcs = Object.fromEntries(chains.map((c) => [c.id, createRpc(c.nodes, { timeout: 25000, loose: true })]));
@@ -155,7 +154,9 @@ if (Number(minutes)) {
     const began = Date.now();
     const past = await round(
       then,
-      Object.fromEntries(chains.map((c) => [c.id, tips[c.id] - back * perDay[c.id]])),
+      Object.fromEntries(
+        await Promise.all(chains.map(async (c) => [c.id, await blockAt(then, tips[c.id], rpcs[c.id].time)])),
+      ),
       old,
       true,
     );

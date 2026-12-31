@@ -14,6 +14,7 @@ Wrong answers:
 Everything else:
 
 - The steps to withdraw show the whole address that gets the money.
+- The past of Base was measured on the wrong days: ninety days of it were really nine. `history/forget.mjs` takes them out, so they're measured again.
 - An exit that closed after a day without answers is reported, and an alert needs two nodes.
 - The job that writes the record no longer runs packages from npm.
 

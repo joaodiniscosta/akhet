@@ -4,7 +4,7 @@ import { drill } from '../src/engine/drill.ts';
 import { encodeFunctionData } from 'viem';
 import { plan, second } from '../src/engine/second.ts';
 import { totals } from '../src/engine/totals.ts';
-import { eventsOf, feed, lastKnown, latest, pack, secondLook, unpack } from '../history/format.mjs';
+import { blockAt, eventsOf, feed, forget, lastKnown, latest, pack, secondLook, unpack } from '../history/format.mjs';
 import { OWNER, at, chain, token, vaultV2 } from './fake.js';
 
 const CASH = at(0xca);
@@ -131,6 +131,20 @@ describe('the record', () => {
   });
 });
 
+it('finds the block of a day even when a network changes how fast it makes them', async () => {
+  // Two seconds a block for the first thousand, then a fifth of a second.
+  const timeOf = async (n) => Math.floor(n <= 1000 ? n * 2 : 2000 + (n - 1000) / 5);
+  for (const time of [100, 1999, 2000, 2001, 2500]) {
+    const n = await blockAt(time, 6000, timeOf);
+    expect(await timeOf(n)).toBeLessThanOrEqual(time);
+    expect(await timeOf(n + 1)).toBeGreaterThan(time);
+  }
+});
+it('forgets what was measured before a day, and nothing else', () => {
+  const history = { times: [10, 20, 30], items: { a: { name: 'A', log: 'xyz' } } };
+  expect(forget(history, 20)).toEqual({ times: [20, 30], items: { a: { name: 'A', log: 'yz' } } });
+  expect(forget(history, 99).times).toEqual([]);
+});
 it('has another node make the second measurement before an alert', () =>
   expect(secondLook(['one', 'two', 'three'])).toEqual(['two', 'three', 'one']));
 it('reports an exit that closed while no node answered for days', () => {

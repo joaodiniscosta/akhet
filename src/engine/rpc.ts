@@ -181,6 +181,20 @@ export function createRpc(
       // highest and the lowest are left out, and with two the newer one counts. A block that's too new gets no answers.
       return (tips.length > 2 ? tips[1] : tips[0]) - 2;
     },
+    async time(block) {
+      for (const node of nodes) {
+        try {
+          const [reply] = await post(node, [
+            { method: 'eth_getBlockByNumber', params: [`0x${block.toString(16)}`, false] },
+          ]);
+          const { timestamp } = reply?.result as { timestamp: string };
+          return Number(BigInt(timestamp));
+        } catch {
+          /* next node */
+        }
+      }
+      throw new Error('No node answered');
+    },
     async code(address, block) {
       for (const node of nodes) {
         try {
