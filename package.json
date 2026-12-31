@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "lint": "tsc && eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:published": "playwright test -c playwright.published.config.js"
   },
   "author": "João Dinis Costa",
   "dependencies": {

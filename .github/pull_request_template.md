@@ -2,5 +2,5 @@
 
 **How it was tested**
 
-- [ ] `npm run lint`, `npm test` and `npm run test:browser` pass
+- [ ] The `ready` check passes. It runs by itself, and it includes every test
 - [ ] If an answer changes, there is a test that failed before

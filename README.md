@@ -122,6 +122,17 @@ npm run probe          # rebuild the probe's bytecode
 node history/record.mjs data   # add one measurement to a local record
 ```
 
-Every push to `main` is published only if the lint and all the tests pass. To change something, start with [CONTRIBUTING](CONTRIBUTING.md). What changed in each version is in the [CHANGELOG](CHANGELOG.md).
+Every change goes through [the same steps](.github/workflows/deploy.yml), side by side:
+
+| Step        | What it does                                                                                        |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| `code`      | Types, lint, unit and property tests with a minimum coverage, and known flaws in the packages       |
+| `app`       | The built app in a computer's browser and an iPhone's, with accessibility checks                    |
+| `network`   | The engine against the real chains                                                                  |
+| `forks`     | If the engine changed, some answers on each chain against the same exits, executed on a local fork  |
+| `ready`     | Passes only if all of those did. Without it, nothing is published                                   |
+| `published` | After publishing: the site's files are the ones that were tested, and it works with the real chains |
+
+If something still gets through, [Restore](.github/workflows/restore.yml) puts an earlier commit back. Every week, [the full comparison](.github/workflows/audit.yml) runs with hundreds of exits. To change something, start with [CONTRIBUTING](CONTRIBUTING.md). What changed in each version is in the [CHANGELOG](CHANGELOG.md).
 
 Made by [João Dinis Costa](https://joaodiniscosta.github.io/portfolio/). [AGPL-3.0](LICENSE): use it, change it and share it, but if you publish a changed version, also as a website, its code has to be open under the same licence, with my name kept. Not financial advice.
