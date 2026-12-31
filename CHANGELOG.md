@@ -9,6 +9,7 @@ Wrong answers:
 - A partial amount could be confirmed by the node that found it. Small ones were up to 3% too low.
 - When a node ran out of time, no other was asked.
 - When a full exit paid less than the deposit was worth, the total hid the loss.
+- The headline could say that all could leave while a deposit without a price was stuck.
 
 Everything else:
 
