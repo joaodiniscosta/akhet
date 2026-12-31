@@ -14,6 +14,10 @@ export const CHAINS: Record<1 | 8453, Chain> = {
     index: 'https://eth.blockscout.com',
     explorer: 'https://etherscan.io',
     oracle: '0x54586bE62E3c3580375aE3723C145253060Ca0C2',
+    older: {
+      oracle: '0xA50ba011c48153De246E5192C8f9258A2ba79Ca9',
+      ether: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+    },
     main: '0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2',
     factories: [
       { at: '0xA1D94F746dEfa1928926b84fB2596c06926C0405', ask: 'isVaultV2', maker: 'Morpho' },

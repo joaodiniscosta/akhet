@@ -9,7 +9,7 @@ Wrong answers:
 - A partial amount could be confirmed by the node that found it. Small ones were up to 3% too low, and an exit with a minimum could be missed.
 - When a node ran out of time, no other was asked.
 - When a full exit paid less than the deposit was worth, the total hid the loss.
-- The headline could say that all could leave while a deposit without a price was stuck.
+- The headline could say that all could leave while a deposit without a price was stuck. Fewer have none now, because Aave's older oracle is asked too.
 - The front page counted the cash of paused assets.
 - Ninety days of Base's past in the record were really nine. The next runs measure them again.
 

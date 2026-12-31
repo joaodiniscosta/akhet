@@ -89,7 +89,7 @@ The tests cover these. [The probe's tests](test/probe.test.js) run on a real EVM
 - Each deposit is tested on its own. Two that depend on the same cash could each work, but not together.
 - Two nodes that lie together aren't caught. Smaller Morpho vaults, and vaults by others, are found only if Blockscout lists them.
 - An answer is true at one block. In a rush for the exit it can change within minutes.
-- Prices come from Aave's oracle, or DefiLlama for assets that Aave doesn't list.
+- Prices come from Aave's oracle, or DefiLlama for assets that Aave doesn't list. The oracle of Aave's version 2 is the last one asked, and it's out of date for a few assets.
 
 ## Where things are
 

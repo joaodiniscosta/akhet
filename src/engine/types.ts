@@ -88,6 +88,8 @@ export interface Chain {
   index: string;
   explorer: string;
   oracle: Address;
+  /** The oracle of Aave's version 2, which gives prices in ether, and the token that stands for ether. */
+  older?: { oracle: Address; ether: Address };
   /** The main Aave market. */
   main: Address;
   /** Each factory can say whether it made a vault. That can't be faked by the vault itself. */

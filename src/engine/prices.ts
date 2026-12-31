@@ -8,7 +8,11 @@ export const dollars = (price: number, decimals: number, value: bigint) => (Numb
 export const usd = ({ price, unit }: { price?: number | null; unit: Unit }, value: bigint) =>
   price === null || price === undefined ? null : dollars(price, unit.decimals, value);
 
-/** Prices from Aave's on-chain oracle. DefiLlama fills in assets that Aave doesn't list. */
+/**
+ * Prices from Aave's on-chain oracle. DefiLlama fills in assets that Aave doesn't list, when it's sure of them. What it
+ * isn't sure of comes from the oracle of Aave's version 2, which still lends some assets that nobody else prices. It's
+ * the last one asked, because it hasn't been kept up to date for all of them.
+ */
 export async function pricesOf(
   rpc: Rpc,
   chain: Chain,
@@ -43,6 +47,24 @@ export async function pricesOf(
     } catch {
       /* these deposits are shown without a dollar value */
     }
+  }
+
+  const left = wanted.filter((a) => !prices.has(a));
+  if (chain.older && left.length) {
+    const { oracle, ether } = chain.older;
+    const [inDollars, ...inEther] = await inGroups(
+      rpc,
+      [
+        { to: chain.oracle, data: encode('getAssetPrice', [ether]) },
+        ...left.map((a) => ({ to: oracle, data: encode('getAssetPrice', [a]) })),
+      ],
+      block,
+    );
+    const etherPrice = Number(decode('getAssetPrice', inDollars) ?? 0n) / 1e8;
+    left.forEach((a, i) => {
+      const price = (Number(decode('getAssetPrice', inEther[i]) ?? 0n) / 1e18) * etherPrice;
+      if (price > 0) prices.set(a, price);
+    });
   }
   return prices;
 }
