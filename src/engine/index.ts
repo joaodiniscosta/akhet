@@ -1,6 +1,6 @@
 import { lower } from './abi.ts';
 import { CHAINS } from './chains.ts';
-import { isDust, madeBy, positionsOf, reservesOf, tokensOf } from './discover.ts';
+import { isAddress, isDust, madeBy, positionsOf, reservesOf, tokensOf } from './discover.ts';
 import type { ListState } from './discover.ts';
 import { drill, openings } from './drill.ts';
 import { pricesOf, usd } from './prices.ts';
@@ -45,7 +45,7 @@ export async function checkChain(
     sure,
     chain,
     owner,
-    [...new Set([...listed, ...recorded.map(lower), ...made, ...reserves.map((r) => r.receipt)])],
+    [...new Set([...listed, ...recorded.filter(isAddress).map(lower), ...made, ...reserves.map((r) => r.receipt)])],
     block,
     reserves,
   );

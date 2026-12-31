@@ -17,7 +17,7 @@ import type {
 
 const QUESTIONS = ['decimals', 'symbol', 'name', 'asset', 'UNDERLYING_ASSET_ADDRESS', 'POOL'] as const;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-const isAddress = (at: unknown): at is Address => typeof at === 'string' && ADDRESS.test(at);
+export const isAddress = (at: unknown): at is Address => typeof at === 'string' && ADDRESS.test(at);
 
 /** Token names come from strangers' contracts: keep them short, plain, and free of links. */
 export function tidy(text: unknown, max = 48): string {

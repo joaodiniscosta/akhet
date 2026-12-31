@@ -449,6 +449,8 @@ describe('when things go wrong', () => {
     const { found, info } = await check(good, { index: [], vaults: async () => [VAULT] });
     expect(found.map((r) => r.verdict)).toEqual(['open']);
     expect(info.list).toBe('whole');
+    const odd = await check(good, { index: [], vaults: async () => [undefined, 'nonsense', VAULT] });
+    expect(odd.found).toHaveLength(1);
     const without = await check(good, { vaults: () => Promise.reject(new Error('no record')) });
     expect(without.found).toHaveLength(1);
   });
