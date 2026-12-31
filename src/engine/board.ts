@@ -1,7 +1,7 @@
 import { decode, encode, lower } from './abi.ts';
 import { inGroups, reservesOf, tidy } from './discover.ts';
 import { dollars, pricesOf } from './prices.ts';
-import { createRpc } from './rpc.ts';
+import { createRpc, paired } from './rpc.ts';
 import type { Address, Chain, Options } from './types.ts';
 
 export interface BoardRow {
@@ -23,7 +23,7 @@ export interface Board {
 
 /** For each asset in a chain's main Aave market: how much is deposited, and how much cash is there to pay it back. */
 export async function marketBoard(chain: Chain, options?: Options): Promise<Board> {
-  const rpc = createRpc(chain.nodes, options);
+  const rpc = paired(createRpc(chain.nodes, options));
   const block = await rpc.block();
   const reserves = await reservesOf(rpc, [chain.main], block);
   const answers = await inGroups(
@@ -39,7 +39,7 @@ export async function marketBoard(chain: Chain, options?: Options): Promise<Boar
   const assets = reserves.map((r) => r.asset);
   const prices = await pricesOf(rpc, chain, assets, block, options);
   const rows = reserves
-    .flatMap(({ asset }, i): BoardRow[] => {
+    .flatMap(({ asset, paused }, i): BoardRow[] => {
       const symbol = decode('symbol', answers[i * 4]);
       const decimals = decode('decimals', answers[i * 4 + 1]);
       const deposited = decode('totalSupply', answers[i * 4 + 2]);
@@ -47,7 +47,7 @@ export async function marketBoard(chain: Chain, options?: Options): Promise<Boar
       const price = prices.get(lower(asset));
       if (decimals === undefined || !deposited || cash === undefined || !price) return [];
       const all = dollars(price, decimals, deposited);
-      const free = Math.min(all, dollars(price, decimals, cash));
+      const free = paused ? 0 : Math.min(all, dollars(price, decimals, cash)); // cash that nobody can take isn't free
       return [{ asset, symbol: tidy(symbol, 16) || 'token', price, all, free, share: free / all }];
     })
     .sort((a, b) => b.all - a.all);

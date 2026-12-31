@@ -1,5 +1,6 @@
 import { decode, encode, lower } from './abi.ts';
 import { MULTICALL } from './chains.ts';
+import type { Paired } from './rpc.ts';
 import type {
   Address,
   Chain,
@@ -16,7 +17,7 @@ import type {
 
 const QUESTIONS = ['decimals', 'symbol', 'name', 'asset', 'UNDERLYING_ASSET_ADDRESS', 'POOL'] as const;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-const isAddress = (at: unknown): at is Address => typeof at === 'string' && ADDRESS.test(at);
+export const isAddress = (at: unknown): at is Address => typeof at === 'string' && ADDRESS.test(at);
 
 /** Token names come from strangers' contracts: keep them short, plain, and free of links. */
 export function tidy(text: unknown, max = 48): string {
@@ -25,7 +26,8 @@ export function tidy(text: unknown, max = 48): string {
     .replace(/[\p{C}\u2028\u2029]/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (/https?:|www\.|\.(com|io|org|net|xyz|app|fi|finance)\b|claim|visit/i.test(plain)) return '';
+  // Written in other letters, a dot can look like a dot and be something else: NFKC turns those into the plain one.
+  if (/https?:|www\.|\w[.。][a-z]{2,}|claim|visit/i.test(plain.normalize('NFKC'))) return '';
   return plain.length > max ? `${plain.slice(0, max - 1)}…` : plain;
 }
 
@@ -54,10 +56,12 @@ export async function tokensOf(
       if (response.status === 404) break; // an address this chain has never seen
       if (!response.ok) throw new Error(`Index answered ${response.status}`);
       json = (await response.json()) as TokenPage;
+      if (!Array.isArray(json?.items)) throw new Error('The index answered something else');
     } catch {
       return { tokens: [...found], list: found.size ? 'cut' : 'missing' }; // wallets full of spam can be too much for the index
     }
-    for (const { token } of json.items ?? []) {
+    for (const item of json.items ?? []) {
+      const token = item?.token;
       const at = token?.address_hash ?? token?.address;
       if (isAddress(at) && token?.reputation !== 'scam') found.add(lower(at));
     }
@@ -66,6 +70,27 @@ export async function tokensOf(
     if (page === pages - 1) return { tokens: [...found], list: 'cut' };
   }
   return { tokens: [...found], list: 'whole' };
+}
+
+/**
+ * Every vault that Euler's factory made. The other factories keep no list. It's a lot of reading, so it's only for when
+ * the index doesn't give the tokens of an address.
+ */
+export async function madeBy(rpc: Rpc, chain: Chain, block: number): Promise<Address[]> {
+  const at = chain.factories.find((f) => f.ask === 'isProxy')?.at;
+  if (!at) return [];
+  const [length] = await inGroups(rpc, [{ to: at, data: encode('getProxyListLength') }], block);
+  const all = Math.min(Number(decode('getProxyListLength', length) ?? 0n), 5000);
+  const slices = await inGroups(
+    rpc,
+    Array.from({ length: Math.ceil(all / 200) }, (_, i) => ({
+      to: at,
+      data: encode('getProxyListSlice', [BigInt(i * 200), BigInt(Math.min((i + 1) * 200, all))]),
+    })),
+    block,
+    4,
+  );
+  return slices.flatMap((s) => (decode('getProxyListSlice', s) ?? []).map(lower));
 }
 
 /** Every asset and receipt token of the given markets, read from the chain, so these never depend on the index. */
@@ -87,15 +112,25 @@ export async function reservesOf(rpc: Rpc, pools: Address[], block: number): Pro
     const words = decode('getReserveData', answer);
     if (!words) return [];
     // Version 3 keeps a small reserve number in word 7 and the receipt in word 8. Version 2 has the receipt in word 7.
-    const receipt = words[7] < 65536n ? words[8] : words[7];
+    const third = words[7] < 65536n;
+    const receipt = third ? words[8] : words[7];
+    // In version 3's settings, bit 56 says that the asset is active and bit 60 that it's paused.
+    const paused = third && (((words[0] >> 60n) & 1n) === 1n || ((words[0] >> 56n) & 1n) === 0n);
     return receipt > 0n && receipt < 2n ** 160n
-      ? [{ ...listed[i], receipt: `0x${receipt.toString(16).padStart(40, '0')}` }]
+      ? [{ ...listed[i], receipt: `0x${receipt.toString(16).padStart(40, '0')}`, paused }]
       : [];
   });
 }
 
-/** Many reads in one call. A hostile token can burn all the gas, so a failed group is split until it is alone. */
-export async function readMany(rpc: Rpc, reads: Read[], block: number): Promise<(Hex | undefined)[]> {
+/**
+ * Many reads in one call. A hostile token can burn all the gas, so a failed group is split until it is alone.
+ * Undefined where the contract had no answer, and null where the node had none.
+ */
+export async function readMany(
+  rpc: Pick<Rpc, 'call'>,
+  reads: Read[],
+  block: number,
+): Promise<(Hex | undefined | null)[]> {
   if (!reads.length) return [];
   const data = encode('aggregate3', [reads.map((r) => ({ target: r.to, allowFailure: true, callData: r.data }))]);
   const {
@@ -103,16 +138,36 @@ export async function readMany(rpc: Rpc, reads: Read[], block: number): Promise<
   } = await rpc.call([{ to: MULTICALL, data }], block);
   const results = reply.status === 'ok' ? decode('aggregate3', reply.data) : undefined;
   if (results) return results.map((r) => (r.success ? r.returnData : undefined));
-  if (reads.length === 1) return [undefined];
+  if (reads.length === 1) return [reply.status === 'unknown' ? null : undefined];
   const half = Math.ceil(reads.length / 2);
   return [...(await readMany(rpc, reads.slice(0, half), block)), ...(await readMany(rpc, reads.slice(half), block))];
 }
 
-/** Answers in the order of the questions. Undefined where the contract had none. */
-export async function inGroups(rpc: Rpc, reads: Read[], block: number, size = 120): Promise<(Hex | undefined)[]> {
+/**
+ * Answers in the order of the questions. Undefined where the contract had none, or where two nodes disagree: a node can
+ * lie, and a hostile token can tell nodes apart, so each answer is compared alone and only the disputed ones are lost.
+ */
+export async function inGroups(
+  rpc: Rpc | Paired,
+  reads: Read[],
+  block: number,
+  size = 120,
+): Promise<(Hex | undefined)[]> {
   const groups: Read[][] = [];
   for (let i = 0; i < reads.length; i += size) groups.push(reads.slice(i, i + size));
-  return (await Promise.all(groups.map((g) => readMany(rpc, g, block)))).flat();
+  const all = async (from: Pick<Rpc, 'call'>) =>
+    (await Promise.all(groups.map((g) => readMany(from, g, block)))).flat();
+  const answers = await all(rpc);
+  if (!('other' in rpc)) return answers.map((a) => a ?? undefined);
+  const again = reads.length ? await all(rpc.other).catch(() => null) : [];
+  // No second node was free. A token that no node can read says nothing about the nodes.
+  if (!again || again.some((a, i) => a === null && answers[i] !== null)) rpc.alone = true;
+  return answers.map((answer, i) => {
+    if (answer === null) return undefined;
+    if (!again || again[i] === null || again[i] === answer) return answer;
+    rpc.disputed += 1;
+    return undefined;
+  });
 }
 
 /** A position before anybody has looked up a price. */
@@ -219,13 +274,14 @@ export async function positionsOf(
     const value = decode('convertToAssets', details[i * 3 + 2]);
     if (!value) return [];
     const factory = factoryOf.get(p.token);
+    const maker = factory?.maker ?? chain.vaults[p.token] ?? null;
     return [
       {
         ...p,
         unit,
         value,
-        known: Boolean(factory),
-        maker: factory?.maker ?? null,
+        known: maker !== null,
+        maker,
         forced: factory?.ask === 'isVaultV2',
       },
     ];

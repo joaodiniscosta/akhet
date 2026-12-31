@@ -41,8 +41,9 @@ contract Probe {
             ok := call(gas(), target, 0, add(exit, 32), mload(exit), 0, 0)
         }
         if (ok) return (PAID, "");
-        // Running out of gas says nothing about the exit.
-        if (gasleft() < gasBefore / 16) return (OUT_OF_GAS, "");
+        // Running out of gas says nothing about the exit. Each call keeps back 1/64 of its gas, so when a call deep inside
+        // runs out, more is left here the deeper it was: a quarter is enough for eighteen calls, one inside the other.
+        if (gasleft() < gasBefore / 4) return (OUT_OF_GAS, "");
         assembly {
             // Refusals are short, so 260 bytes are enough to read any of them.
             let size := returndatasize()

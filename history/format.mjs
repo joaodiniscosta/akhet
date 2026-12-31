@@ -15,6 +15,79 @@ export function latest(log, times) {
   return null;
 }
 
+/** The last answer of each exit, however old: after days without one, a change since then is still news. */
+export const lastKnown = (items) =>
+  Object.fromEntries(
+    Object.entries(items).map(([key, { log }]) => [key, unpack([...log].findLast((char) => char !== '.'))]),
+  );
+
+/**
+ * What to measure: everything listed, and everything that was in the record and hasn't left it. A vault that people are
+ * running from shrinks and gets delisted, so a list of today would drop it just when its exit closes.
+ */
+export function targetsOf(listed, items) {
+  const keyOf = (t) => `${t.chain === 1 ? 'ethereum' : 'base'}:${t.at}`;
+  const now = new Set(listed.map(keyOf));
+  const before = Object.entries(items).filter(([key, item]) => !now.has(key) && !item.left);
+  return [
+    ...listed.map((t) => (items[keyOf(t)] && !items[keyOf(t)].left ? { ...t, kept: true } : t)),
+    ...before.map(([, { log, all, of, slot, left, ...t }]) => ({ ...t, kept: true })),
+  ];
+}
+
+/** The nodes for the second measurement: the one that gave the first comes last, so one node can't raise an alert alone. */
+export const secondLook = ([first, ...others]) => [...others, first];
+
+/**
+ * A block made within a minute of a given time, at or before `tip`. It's looked for, never worked out from a block time:
+ * Base went from 2 seconds to a fifth of a second, and ninety days of its past were measured in nine.
+ */
+export async function blockAt(time, tip, timeOf) {
+  const see = async (n) => ({ n, t: await timeOf(n) });
+  let high = await see(tip);
+  if (high.t <= time) return tip;
+  let low = null;
+  const { t: ago } = await see(Math.max(1, tip - 1000));
+  let pace = Math.max((high.t - ago) / 1000, 0.01); // seconds a block, near `high`
+  for (let i = 1; ; i++) {
+    if (high.n - (low?.n ?? 0) <= 1) return low?.n ?? 1;
+    // Guess from the pace, and now and then just take the middle, in case the pace changed on the way.
+    const guess = low && i % 3 === 0 ? (low.n + high.n) / 2 : high.n - (high.t - time) / pace;
+    const at = await see(Math.min(high.n - 1, Math.max((low?.n ?? 0) + 1, Math.round(guess))));
+    if (Math.abs(at.t - time) < 60) return at.n;
+    if (at.t <= time) low = at;
+    else {
+      if (!low) pace = Math.max((high.t - at.t) / (high.n - at.n), 0.01);
+      high = at;
+    }
+    if (low) pace = (high.t - low.t) / (high.n - low.n);
+  }
+}
+
+/** A past day: the time it has in the record, or `then` if it has none, and the chains that have no answers for it. */
+export function gap({ times, items }, then, chains) {
+  const day = (t) => Math.floor(t / DAY);
+  const at = times.flatMap((t, i) => (day(t) === day(then) ? [i] : []));
+  const has = (c) => Object.values(items).some((item) => item.chain === c.id && at.some((i) => item.log[i] !== '.'));
+  return { time: at.length ? times[at[0]] : then, missing: chains.filter((c) => !has(c)) };
+}
+
+export const VERSION = 2;
+const FIRST = Date.UTC(2026, 11, 26) / 1000; // the days before this one were filled in later
+/** Version 1 filled in Base's past from the wrong days. That part is emptied, and later runs fill it in again. */
+export function repaired(history) {
+  if (history.version === VERSION) return history;
+  const cut = history.times.filter((t) => t < FIRST).length;
+  const empty = (item) => ({ ...item, log: '.'.repeat(cut) + item.log.slice(cut) });
+  return {
+    version: VERSION,
+    times: history.times,
+    items: Object.fromEntries(
+      Object.entries(history.items).map(([key, item]) => [key, item.chain === 8453 ? empty(item) : item]),
+    ),
+  };
+}
+
 export const NAMES = ['under $10,000', '$10,000', '$100,000', '$1 million', '$10 million'];
 const KEY = 2; // alerts are about the $100,000 exit
 
@@ -36,6 +109,17 @@ export function eventsOf(before, found, items, time) {
   }
   return out;
 }
+
+/** Exits that hold too little to be measured any more. It's said once, so that nobody waits for an alert that can't come. */
+export const leaving = (small, items, time) =>
+  small
+    .filter((key) => items[key] && !items[key].left)
+    .map((key) => ({
+      time,
+      key,
+      kind: 'left',
+      text: `${where(items[key])}: it holds under $100,000 now, so it’s no longer measured.`,
+    }));
 
 const xml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]);

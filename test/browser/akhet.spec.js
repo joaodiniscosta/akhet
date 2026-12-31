@@ -1,6 +1,7 @@
 // The built app against a made-up network, so every answer is known. Nothing here reaches the internet.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { encodeAbiParameters } from 'viem';
 import { OWNER } from '../fake.js';
 import { answer } from '../server.mjs';
 
@@ -45,8 +46,22 @@ test('an address is checked, and each deposit says why it can’t leave', async 
   const deposit = page.getByRole('button', { name: '125,000 USDC' });
   await deposit.click();
   await expect(deposit).toHaveAttribute('aria-expanded', 'true');
+  // An address made to look like another shares its first and last characters, so all of it has to be there.
+  const steps = page.locator('.fold.is-open li', { hasText: 'before you sign' });
+  await expect(steps).toContainText(OWNER);
+  await expect(steps).toContainText('isn’t your own wallet');
   await page.getByRole('button', { name: 'Stuck 7' }).click();
   await expect(row(/Gauntlet WETH Prime/)).toHaveCount(0);
+});
+
+test('the second way out says who gets paid, and what can change before it’s sent', async ({ page }) => {
+  await page.goto('./');
+  await check(page);
+  await page.getByRole('button', { name: /^Second way out/ }).click();
+  await page.locator('.results .expand').first().click();
+  const last = page.locator('.fold.is-open ol').first().locator('li').last();
+  await expect(last).toContainText(OWNER);
+  await expect(last).toContainText('If the penalty has gone up');
 });
 
 test('a link to an address opens its result, and Back returns to it from another page', async ({ page }) => {
@@ -55,6 +70,31 @@ test('a link to an address opens its result, and Back returns to it from another
   await page.getByRole('link', { name: 'History' }).click();
   await expect(heading(page, '13 of 16 exits could pay out $100,000 now')).toBeVisible();
   await page.goBack();
+  await expect(heading(page, '$159,523 of $313,320 could leave now')).toBeVisible();
+});
+
+test('a name that two nodes resolve differently is not used', async ({ page }) => {
+  const other = '0x2222222222222222222222222222222222222222';
+  const says = (address) => {
+    const inner = encodeAbiParameters([{ type: 'address' }], [address]);
+    return encodeAbiParameters([{ type: 'bytes' }, { type: 'address' }], [inner, other]);
+  };
+  const lie = (address) => async (route) => {
+    const body = JSON.parse(route.request().postData());
+    if (!JSON.stringify(body).toLowerCase().includes('eeeeeeee14d718c2b47d9923deab1335e144eeee'))
+      return route.fallback();
+    return route.fulfill({
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: says(address) }),
+    });
+  };
+  await page.route('https://ethereum-rpc.publicnode.com/**', lie(other));
+  await page.route('https://eth.drpc.org/**', lie(OWNER));
+  await page.goto('./');
+  await check(page, 'treasury.eth');
+  await expect(page.getByRole('alert')).toContainText('different addresses');
+  await page.route('https://ethereum-rpc.publicnode.com/**', lie(OWNER));
+  await check(page, 'treasury.eth');
   await expect(heading(page, '$159,523 of $313,320 could leave now')).toBeVisible();
 });
 

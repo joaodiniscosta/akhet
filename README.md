@@ -22,17 +22,17 @@ On 25 December 2026 an early version of this simulation ran on 1,629 deposits in
 | $100,000 to $1 million |    407 |                     58 |   14% |
 | Over $1 million        |    217 |                     69 |   32% |
 
-The sample covers vaults with over $10,000 and up to ten deposits each, the five largest and five at random among the first sixty listed, so large deposits are over-represented.
+These figures can't be checked from this repository: neither the script of that first run nor its raw data was kept. The sample covers vaults with over $10,000 and up to ten deposits each, the five largest and five at random among the first sixty listed, so large deposits are over-represented.
 
 That version tried the usual withdrawal only. Akhet now also tries the second way out described below.
 
-Reading a contract's own limit isn't enough: of 875 full exits that worked in Morpho's newer vaults, 872 came from contracts whose `maxRedeem` said zero.
+Reading a contract's own limit isn't enough: of 875 full exits that worked in Morpho's newer vaults, 872 came from contracts whose `maxRedeem` said zero. This comes from the same run.
 
 ## How it works
 
-1. **Find.** Blockscout lists the tokens an address holds. The receipts of the main Aave and Spark markets are read from the chain, so those never depend on the list.
-2. **Try.** `eth_call` runs the real `redeem` or `withdraw`. If it reverts, a search finds the largest amount that goes through, rounded down.
-3. **Measure.** The call goes through [a small probe](contracts/Probe.sol) that a state override places at the depositor's own address, for that one simulation. The vault sees the depositor as `msg.sender` and `tx.origin`, and the probe counts the tokens that arrive. What the contract claims to have paid is ignored.
+1. **Find.** Blockscout lists the tokens an address holds. The vaults in the public record are checked too, and Euler's whole list when Blockscout doesn't answer. The receipts of the main Aave and Spark markets are read from the chain, so those never depend on the list. Two nodes are asked, and what they disagree on is left out, with a warning.
+2. **Try.** `eth_call` runs the real `redeem` or `withdraw`. If it reverts, a search finds the largest amount that goes through, rounded down. The search assumes that when an amount can leave, smaller ones can too: a contract with a minimum, or other odd rules, may let out more than Akhet finds.
+3. **Measure.** The call goes through [a small probe](contracts/Probe.sol) that a state override places at the depositor's own address, for that one simulation. The vault sees the depositor as `msg.sender`, and as `tx.origin` too unless the depositor is a smart contract wallet, and the probe counts the tokens that arrive. What the contract claims to have paid is ignored.
 4. **Confirm.** A second node repeats the answer at the same block. If they disagree, no answer is shown.
 5. **Look for a second way out.** Morpho's newer vaults let any depositor [pull cash back from the markets](https://docs.morpho.org/developers/earn/tutorials/force-deallocate/) the vault lent to, for a penalty of up to 2%. When the usual exit falls short, Akhet plans the cheapest way through those markets, simulates it the same way, and shows what arrives, what it costs and the exact call.
 
@@ -56,26 +56,28 @@ sequenceDiagram
 
 [A job](.github/workflows/history.yml) that GitHub starts every few hours tries to leave every listed Morpho vault and every main Aave market with over $1 million, on both chains, with $10,000, $100,000, $1 million and $10 million. The depositor is pretend: a state override gives an address that nobody uses the shares it needs, for that one call. No real wallet is looked at or recorded.
 
-The results are in [the data branch](https://github.com/joaodiniscosta/akhet/tree/data), and the History tab reads them from there. The days before the record began were measured from old blocks, once a day.
+The results are in [the data branch](https://github.com/joaodiniscosta/akhet/tree/data), and the History tab reads them from there. The days before the record began were measured from old blocks, once a day. A vault stays in it until it holds under $100,000, even if Morpho stops listing it.
 
 | File                      | What it holds                                                                                 |
 | ------------------------- | --------------------------------------------------------------------------------------------- |
 | `history.json`            | Every measurement, one character each. [`format.mjs`](history/format.mjs) reads and writes it |
-| `events.json`             | Each time a $100,000 exit closed or opened, once a second measurement agreed                  |
+| `events.json`             | Each time a $100,000 exit closed, opened or left the record, once a second measurement agreed |
 | `feed.xml`, `feeds/*.xml` | The same as Atom feeds, for all exits and for each one                                        |
 
 To post the changes to a Telegram channel too, set the repository secrets `TELEGRAM_TOKEN` and `TELEGRAM_CHAT`.
 
 ## What it's built to survive
 
-| Problem                                 | What happens                                                                                 |
-| --------------------------------------- | -------------------------------------------------------------------------------------------- |
-| A contract says it paid and didn't      | The probe counts nothing arriving, so the exit isn't called open                             |
-| A fake vault claims you own millions    | Only vaults that Morpho's or Euler's factory confirms can add stuck money to the total       |
-| A fake receipt claims to belong to Aave | It's dropped, because Aave's own list doesn't include it                                     |
-| A token burns all the gas               | It's isolated and skipped                                                                    |
-| A node fails, lies or ignores the probe | Another node answers, or you see "No answer". A node failure is never shown as a closed exit |
-| The token list is down or cut short     | Aave and Spark are still checked, and the page says the check is incomplete                  |
+| Problem                                 | What happens                                                                                                                                                                                                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A contract says it paid and didn't      | The probe counts nothing arriving, so the exit isn't called open                                                                                                                                                   |
+| A fake vault claims you own millions    | Only contracts that Akhet recognises count in the total                                                                                                                                                            |
+| A fake receipt claims to belong to Aave | It's dropped, because Aave's own list doesn't include it                                                                                                                                                           |
+| A token burns all the gas               | It's isolated and skipped                                                                                                                                                                                          |
+| A node fails, or ignores the probe      | Another node answers, or you see "No answer". A node failure is never shown as a closed exit                                                                                                                       |
+| A node lies                             | A second one disagrees, and you see "No answer". If no second node is free, the answer says so                                                                                                                     |
+| A contract pays only the simulation     | It's asked again as a plain account. It also pretends to pay for gas, because a trap could look for that. There will always be another way to tell, so what an unrecognised contract pays is left out of the total |
+| The token list is down or cut short     | Aave and Spark are still checked, and the page says the check is incomplete                                                                                                                                        |
 
 The tests cover these. [The probe's tests](test/probe.test.js) run on a real EVM and check that the committed bytecode matches the source. [A weekly job](.github/workflows/live.yml) runs the whole check against the real chains.
 
@@ -85,8 +87,9 @@ The tests cover these. [The probe's tests](test/probe.test.js) run on a real EVM
 - The second way out covers Morpho's newer vaults and their direct markets. It doesn't try leaving with a share of the loans instead of cash.
 - Watching an address works while the page is open. There's no server to do it after that. The feeds don't need the page.
 - Each deposit is tested on its own. Two that depend on the same cash could each work, but not together.
+- Two nodes that lie together aren't caught. Smaller Morpho vaults, and vaults by others, are found only if Blockscout lists them.
 - An answer is true at one block. In a rush for the exit it can change within minutes.
-- Prices come from Aave's oracle, or DefiLlama for assets that Aave doesn't list.
+- Prices come from Aave's oracle, or DefiLlama for assets that Aave doesn't list. The oracle of Aave's version 2 is the last one asked, and it's out of date for a few assets.
 
 ## Where things are
 

@@ -9,8 +9,8 @@ import { openShare } from './History.jsx';
 import { feedOf, keyOf } from './record.js';
 import { CHAINS, totals } from './engine/index.ts';
 import { usd } from './engine/prices.ts';
-import { amount, dollars, percent, short } from './format.js';
-import { because, byHand, reason, status } from './words.js';
+import { amount, dollars, percent } from './format.js';
+import { because, byHand, headline, mayCompete, mixes, reason, status } from './words.js';
 
 const FIRST = 25;
 const money = (p, value) => (p.price === null ? amount(value, p.unit) : dollars(usd(p, value)));
@@ -29,9 +29,9 @@ const isStuck = (x) => isLimited(x) && left(x.p, x.r) > 0n;
 const secondShare = (p, r) =>
   r.forced ? Math.max(0, Math.min(1, Number((taken(r) * 10000n) / p.value) / 10000) - (r.share ?? 0)) : 0;
 const why = (p, r) =>
-  r.forced ? `Second way: ${percent(Math.min(1, Number((taken(r) * 10000n) / p.value) / 10000))}` : reason(r);
+  r.forced ? `Second way: ${percent(Math.min(1, Number((taken(r) * 10000n) / p.value) / 10000))}` : reason(r, p);
 
-function Second({ p, r }) {
+function Second({ p, r, owner }) {
   const { forced } = r;
   const chain = CHAINS[p.chain];
   return (
@@ -69,8 +69,9 @@ function Second({ p, r }) {
           <Copy value={`[${forced.calls.map((c) => `"${c}"`).join(',')}]`}>Copy the call</Copy>
         </li>
         <li>
-          Check again right before you sign, because these amounts are only good for a short while. Your wallet should
-          show the money coming to you.
+          Check again right before you sign, because these amounts are only good for minutes. If less cash is left by
+          then, the call fails and nothing leaves. If the penalty has gone up, what you don’t take out pays for it. The
+          money goes to <code>{owner}</code>, which has to be your own wallet.
         </li>
       </ol>
     </>
@@ -140,7 +141,7 @@ function Detail({ p, r, owner, past }) {
           <p>
             Akhet doesn’t recognise who made this contract.{' '}
             {r.verdict === 'open'
-              ? 'The money did arrive in the simulation.'
+              ? 'The money arrived in the simulation, but it’s left out of the total, because a contract can be written to pay only in one.'
               : 'The deposit is left out of the total, because anyone can write a contract that claims to hold money.'}
           </p>
         )}
@@ -153,7 +154,7 @@ function Detail({ p, r, owner, past }) {
         )}
       </div>
       <div>
-        {r.forced && <Second p={p} r={r} />}
+        {r.forced && <Second p={p} r={r} owner={owner} />}
         {!(r.forced && r.verdict === 'shut') && (
           <>
             <h4>Leave without the website</h4>
@@ -183,7 +184,10 @@ function Detail({ p, r, owner, past }) {
                   ))}
                 </dl>
               </li>
-              <li>Read what your wallet shows before you sign. The money should go to {short(owner)}.</li>
+              <li>
+                Read what your wallet shows before you sign. The money goes to <code>{owner}</code>. Compare all of it:
+                if that isn’t your own wallet, for example because you opened a link, somebody else would be paid.
+              </li>
             </ol>
           </>
         )}
@@ -222,7 +226,8 @@ const Row = memo(function Row({ p, r, owner, past, isActive, isOpen, onToggle, o
           </button>
         </th>
         <td className="where">
-          {p.title} {!p.known && <span className="note">Unrecognised</span>}
+          {p.title} {!p.known && <span className="note">Unrecognised</span>}{' '}
+          {mixes(p.title) && <span className="note">Look-alike letters</span>}
         </td>
         <td className="net">{CHAINS[p.chain].name}</td>
         <td className="n">{dollars(usd(p, p.value))}</td>
@@ -285,7 +290,9 @@ export default function Results({ owner, asked, chains, positions, busy, record,
   const failed = names(chains, (c) => c.status === 'failed');
   const cut = names(chains, (c) => c.list === 'cut');
   const missing = names(chains, (c) => c.list === 'missing');
-  const whole = !failed && !cut && !missing;
+  const disputed = names(chains, (c) => c.disputed > 0);
+  const alone = names(chains, (c) => c.alone);
+  const whole = !failed && !cut && !missing && !disputed && !alone;
   const sum = totals(listed);
   // The order depends only on what's known before the tests: recognised first, then the largest. Results never move a row.
   const order = useMemo(
@@ -301,7 +308,10 @@ export default function Results({ owner, asked, chains, positions, busy, record,
   const rest = chosen.slice(FIRST);
   const drawn = order
     .filter(
-      (x) => worth(x) > 0 && (busy ? x.p.known : x.r.verdict !== 'unknown' && (x.p.known || x.r.verdict === 'open')),
+      (x) =>
+        worth(x) > 0 &&
+        (x.p.known || (!busy && !sum.counted && x.r.verdict === 'open')) &&
+        (busy || x.r.verdict !== 'unknown'),
     )
     .sort((a, b) => worth(b) - worth(a));
   const tested = listed.length - sum.waiting;
@@ -316,14 +326,12 @@ export default function Results({ owner, asked, chains, positions, busy, record,
         : 'No deposits found, but the check is incomplete';
     }
     if (busy) return `Testing ${count(listed.length, 'deposit', 'deposits')}`;
-    if (!sum.counted) return `${count(listed.length, 'deposit', 'deposits')} found, none with a dollar value`;
-    if (sum.all - sum.free < Math.max(0.01, sum.all * 0.0001))
-      return whole && !sum.unanswered
-        ? `All ${dollars(sum.all)} could leave now`
-        : `All ${dollars(sum.all)} found so far could leave now`;
-    return `${dollars(sum.free)} of ${dollars(sum.all)} could leave now`;
+    if (!sum.counted && !sum.unsure)
+      return `${count(listed.length, 'deposit', 'deposits')} found, none with a dollar value`;
+    return headline(sum, whole);
   };
   const out = [
+    sum.unsure > 0 && `${dollars(sum.unsure)} that left contracts Akhet doesn’t recognise`,
     sum.claims && `${sum.claims} stuck and unrecognised`,
     sum.unpriced && `${sum.unpriced} without a price`,
     sum.unanswered && `${sum.unanswered} with no answer`,
@@ -377,16 +385,28 @@ export default function Results({ owner, asked, chains, positions, busy, record,
           {failed} couldn’t be checked, because the public nodes didn’t answer. Check again in a minute.
         </p>
       )}
+      {disputed && ready && (
+        <p className="caution">
+          Two nodes disagreed about something this address holds on {disputed}, so that was left out. A strange token
+          can cause it, and so can a faulty node. Check again in a minute.
+        </p>
+      )}
+      {alone && ready && !disputed && (
+        <p className="caution">
+          No second node was free to check which deposits this address has on {alone}, so there may be others. Check
+          again in a minute.
+        </p>
+      )}
       {cut && ready && (
         <p className="caution">
-          This address holds a lot of tokens on {cut}, so some vaults may be missing. The Aave and Spark markets were
-          still checked.
+          This address holds a lot of tokens on {cut}, so some vaults may be missing. Aave and Spark were still checked,
+          and so were the vaults that Akhet could find by itself.
         </p>
       )}
       {missing && ready && (
         <p className="caution">
-          The public token list for {missing} didn’t answer. Aave and Spark were checked straight from the chain, but
-          vaults may be missing.
+          The public token list for {missing} didn’t answer. Aave and Spark were checked straight from the chain, and so
+          were the vaults that Akhet could find by itself, but others may be missing.
         </p>
       )}
 
@@ -396,7 +416,11 @@ export default function Results({ owner, asked, chains, positions, busy, record,
             items={[
               ['Could leave', ready && sum.counted ? dollars(sum.free) : '–'],
               ...(sum.second > 0 ? [['Second way out', `+${dollars(sum.second)}`]] : []),
-              ['Would stay', ready && sum.counted ? dollars(Math.max(0, sum.all - sum.free - sum.second)) : '–'],
+              ...(sum.lost > 0 ? [['Lost on the way out', dollars(sum.lost)]] : []),
+              [
+                'Would stay',
+                ready && sum.counted ? dollars(Math.max(0, sum.all - sum.free - sum.second - sum.lost)) : '–',
+              ],
               ['Share', ready && sum.counted ? percent(sum.all ? sum.free / sum.all : 1) : '–'],
               ['Deposits', ready ? listed.length : '–'],
               ['Stuck', ready ? stuck.length : '–'],
@@ -420,6 +444,11 @@ export default function Results({ owner, asked, chains, positions, busy, record,
                     : `Tested at block ${block.toLocaleString('en-GB')}. A second node agreed on ${listed.filter(({ r }) => r.confirmed).length} of ${listed.length}.`}
             </p>
           </div>
+          {!busy && mayCompete(listed) && (
+            <p className="under">
+              Each deposit was tested alone. Where two need the same cash, less may leave if you take out both.
+            </p>
+          )}
           {ready ? (
             drawn.length > 0 && (
               <Horizon

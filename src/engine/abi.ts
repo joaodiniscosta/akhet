@@ -18,6 +18,7 @@ export const abi = parseAbi([
   'function name() view returns (string)',
   'function asset() view returns (address)',
   'function convertToAssets(uint256) view returns (uint256)',
+  'function maxRedeem(address) view returns (uint256)',
   'function redeem(uint256 shares, address receiver, address owner) returns (uint256)',
   'function getReservesList() view returns (address[])',
   'function getReserveData(address) view returns (uint256[10])', // the first ten words, whatever the version
@@ -29,6 +30,8 @@ export const abi = parseAbi([
   'function isMetaMorpho(address) view returns (bool)',
   'function isVaultV2(address) view returns (bool)',
   'function isProxy(address) view returns (bool)',
+  'function getProxyListLength() view returns (uint256)',
+  'function getProxyListSlice(uint256 start, uint256 end) view returns (address[])',
   'function leave(address target, bytes exit, address asset) returns (bytes32 mark, uint256 outcome, uint256 received, bytes said)',
   'struct Call3 { address target; bool allowFailure; bytes callData; }',
   'struct Result { bool success; bytes returnData; }',

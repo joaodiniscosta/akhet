@@ -9,6 +9,7 @@ import { createRpc } from '../src/engine/rpc.ts';
 import { secondExit } from '../src/engine/second.ts';
 
 export const LEAST = 1_000_000; // smaller vaults say more about one depositor than about the vault
+export const KEEP = 100_000; // but one that's already in the record stays, because a run on it is when it matters
 const SLOTS = { v2: [12], v1: [0], market: [52] };
 const total = parseAbi(['function totalAssets() view returns (uint256)']);
 export const id = (chain, at) => `${chain.slug}:${at.toLowerCase()}`;
@@ -57,7 +58,7 @@ export async function markets(chain, rpc, block) {
 }
 
 /** What each target holds in dollars at this block, with what the simulation needs to know about its asset. */
-async function sized(chain, rpc, targets, block) {
+async function sized(chain, rpc, targets, block, small) {
   const prices = await pricesOf(
     rpc,
     chain,
@@ -91,7 +92,10 @@ async function sized(chain, rpc, targets, block) {
     }
     if (decimals === undefined || !price) return [];
     const all = (Number(held) / 10 ** decimals) * price;
-    return all >= LEAST ? [{ ...t, kind: t.type === 'market' ? 'market' : 'vault', decimals, price, all }] : [];
+    if (t.kept && all < KEEP) small.push(id(chain, t.at));
+    return all >= (t.kept ? KEEP : LEAST)
+      ? [{ ...t, kind: t.type === 'market' ? 'market' : 'vault', decimals, price, all }]
+      : [];
   });
 }
 
@@ -100,10 +104,10 @@ const worked = (r) => r.status === 'ok' && r.received > 0n;
 /**
  * Finds the largest size that can leave each target, from the top down: if $10 million can leave, so can $10,000,
  * and free nodes are spared the question. Each answer has the largest size that leaves the usual way (0 to 4),
- * and the largest that leaves by either way.
+ * and the largest that leaves by either way. The targets that were kept and now hold too little are added to `small`.
  */
-export async function measure(chain, rpc, targets, block, slots) {
-  const ready = await sized(chain, rpc, targets, block);
+export async function measure(chain, rpc, targets, block, slots, small = []) {
+  const ready = await sized(chain, rpc, targets, block, small);
   for (const t of ready)
     if (!slots.has(t.at)) slots.set(t.at, await slotOf(rpc, t.at, block, SLOTS[t.type]).catch(() => null));
   const rungs = await ladder(rpc, ready, slots, block);

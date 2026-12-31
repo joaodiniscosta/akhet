@@ -23,6 +23,9 @@ export interface Call {
   /** Code to pretend is at `to`. */
   code?: Hex;
   state?: State;
+  /** The most gas it may use, and what the sender would pay for it. The money for that is pretended too. */
+  gas?: Hex;
+  gasPrice?: Hex;
   /** Turns the node's reply into the real one. Null means that the node didn't do what it was asked. */
   read?: (reply: Reply) => Reply | null;
 }
@@ -37,17 +40,21 @@ export interface Node {
 
 export interface Answers {
   replies: Reply[];
-  /** The node that gave them. */
-  node: string;
+  /** The node that gave each reply. */
+  nodes: string[];
 }
 
 export interface Rpc {
   /** A block a couple behind the tip, so that every node already has it. */
   block(): Promise<number>;
-  /** Tries each node in turn. Returns the replies and which node gave them. */
+  /** When a block was made, in seconds. */
+  time(block: number): Promise<number>;
+  /** The code at an address: none for a plain account. Throws if two nodes disagree about it. */
+  code(address: Address, block: number): Promise<Hex>;
+  /** Tries each node in turn, for as long as there are calls that nobody answered. */
   call(calls: Call[], block: number): Promise<Answers>;
-  /** Asks a different node the same question. Returns null if no other node can answer. */
-  second(calls: Call[], block: number, not: string): Promise<Answers | null>;
+  /** Asks nodes other than these the same questions. Returns null if no other node can answer. */
+  second(calls: Call[], block: number, not: string[]): Promise<Answers | null>;
 }
 
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
@@ -81,10 +88,14 @@ export interface Chain {
   index: string;
   explorer: string;
   oracle: Address;
+  /** The oracle of Aave's version 2, which gives prices in ether, and the token that stands for ether. */
+  older?: { oracle: Address; ether: Address };
   /** The main Aave market. */
   main: Address;
   /** Each factory can say whether it made a vault. That can't be faked by the vault itself. */
   factories: Factory[];
+  /** Single vaults that no factory made, by address in lower case, and who runs them. */
+  vaults: Record<Address, string>;
   /** Markets that work like Aave's, by address in lower case. */
   pools: Record<Address, string>;
 }
@@ -94,6 +105,8 @@ export interface Reserve {
   pool: Address;
   asset: Address;
   receipt: Address;
+  /** Whether the market has stopped withdrawals of this asset. Only version 3 says so here. */
+  paused: boolean;
 }
 
 export interface Unit {
@@ -173,8 +186,11 @@ export type Result =
     }
   | {
       verdict: 'unknown';
-      /** The node failed, the contract paid nothing, or two nodes disagree. */
-      why: 'node' | 'answer' | 'disagree';
+      /**
+       * The node failed, the contract paid nothing, two nodes disagree, the contract answers a plain account
+       * differently from the probe, or the exit takes more gas than a transaction can have.
+       */
+      why: 'node' | 'answer' | 'disagree' | 'code' | 'gas';
       block: number;
       checked?: number;
       out?: bigint;

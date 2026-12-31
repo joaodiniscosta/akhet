@@ -22,3 +22,16 @@ contract Vault {
 contract Liar { function redeem(uint256, address, address) external pure returns (uint256) { return 1e30; } }
 contract Hog { function redeem(uint256, address, address) external pure returns (uint256 n) { while (true) n++; } }
 contract Shouter { function redeem(uint256, address, address) external pure returns (uint256) { assembly { revert(0, 200000) } } }
+
+/// Runs out of gas inside many calls, one inside the other, as a vault of vaults could.
+contract Deep {
+    function redeem(uint256 depth, address, address) external returns (uint256) { this.go(depth); return 0; }
+    function go(uint256 depth) external { while (depth == 0) {} this.go(depth - 1); }
+}
+
+/// Pays a seventh less than asked, and says it paid a lot more.
+contract Vague {
+    Coin public coin;
+    function set(Coin c) external { coin = c; }
+    function redeem(uint256 n, address to, address) external returns (uint256) { coin.transfer(to, n - n / 7); return n * 3; }
+}

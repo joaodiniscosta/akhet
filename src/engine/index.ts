@@ -1,10 +1,11 @@
 import { lower } from './abi.ts';
 import { CHAINS } from './chains.ts';
-import { isDust, positionsOf, reservesOf, tokensOf } from './discover.ts';
+import { isAddress, isDust, madeBy, positionsOf, reservesOf, tokensOf } from './discover.ts';
 import type { ListState } from './discover.ts';
 import { drill, openings } from './drill.ts';
 import { pricesOf, usd } from './prices.ts';
-import { createRpc } from './rpc.ts';
+import { signerOf } from './probe.ts';
+import { createRpc, paired } from './rpc.ts';
 import type { Address, Chain, Options, Position, Result } from './types.ts';
 
 export { CHAINS };
@@ -13,9 +14,14 @@ export { marketBoard } from './board.ts';
 
 export interface Watcher {
   /** Called once, with every deposit found, before any of them is tested. */
-  onPositions?: (positions: Position[], about: { list: ListState; dust: number; block: number }) => void;
+  onPositions?: (
+    positions: Position[],
+    about: { list: ListState; disputed: number; alone: boolean; dust: number; block: number },
+  ) => void;
   /** Called as each test ends. */
   onResult?: (position: Position, result: Result) => void;
+  /** Vaults to look into whatever the index says, such as those in the public record. The address isn't sent for this. */
+  vaults?: () => Promise<Address[]>;
   options?: Options;
 }
 
@@ -23,25 +29,29 @@ export interface Watcher {
 export async function checkChain(
   chain: Chain,
   owner: Address,
-  { onPositions, onResult, options }: Watcher = {},
+  { onPositions, onResult, vaults, options }: Watcher = {},
 ): Promise<void> {
   const rpc = createRpc(chain.nodes, options);
+  const sure = paired(rpc);
   const block = await rpc.block();
-  const [{ tokens: listed, list }, reserves] = await Promise.all([
+  const [{ tokens: listed, list }, reserves, signer, recorded] = await Promise.all([
     tokensOf(chain, owner, options),
-    reservesOf(rpc, Object.keys(chain.pools) as Address[], block),
+    reservesOf(sure, Object.keys(chain.pools) as Address[], block),
+    signerOf(rpc, owner, block),
+    vaults?.().catch(() => []) ?? [],
   ]);
+  const made = list === 'whole' ? [] : await madeBy(sure, chain, block).catch(() => []);
   const all = await positionsOf(
-    rpc,
+    sure,
     chain,
     owner,
-    [...new Set([...listed, ...reserves.map((r) => r.receipt)])],
+    [...new Set([...listed, ...recorded.filter(isAddress).map(lower), ...made, ...reserves.map((r) => r.receipt)])],
     block,
     reserves,
   );
   const kept = all.filter((p) => !isDust(p));
   const prices = await pricesOf(
-    rpc,
+    sure,
     chain,
     kept.map((p) => p.asset),
     block,
@@ -50,15 +60,15 @@ export async function checkChain(
   const positions = kept
     .map((p): Position => ({ ...p, price: prices.get(lower(p.asset)) ?? null }))
     .sort((a, b) => (usd(b, b.value) ?? -1) - (usd(a, a.value) ?? -1));
-  onPositions?.(positions, { list, dust: all.length - kept.length, block });
-  const first = await openings(rpc, positions, owner, block);
+  onPositions?.(positions, { list, disputed: sure.disputed, alone: sure.alone, dust: all.length - kept.length, block });
+  const first = await openings(rpc, positions, owner, block, signer);
   let next = 0;
   const worker = async () => {
     while (next < positions.length) {
       const position = positions[next++];
       let result: Result;
       try {
-        result = await drill(rpc, position, owner, block, first.get(position));
+        result = await drill(rpc, position, owner, block, first.get(position), signer);
       } catch {
         result = { verdict: 'unknown', why: 'node', block };
       }

@@ -64,6 +64,10 @@ describe('the probe, on a real EVM', () => {
     await put(at(0xa3), code.Hog);
     expect((await leave(at(0xa3), 1n)).status).toBe('unknown');
   });
+  it.each([0n, 1n, 2n, 4n, 8n, 15n])('tells it too when the gas runs out %i calls further down', async (depth) => {
+    await put(at(0xa5), code.Deep);
+    expect((await leave(at(0xa5), depth)).status).toBe('unknown');
+  });
   it('is not worn down by a huge refusal', async () => {
     await put(at(0xa4), code.Shouter);
     const reply = await leave(at(0xa4), 1n);

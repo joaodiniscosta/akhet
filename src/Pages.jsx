@@ -82,8 +82,8 @@ export function About() {
           <h2>Who sees the address</h2>
           <p>
             Akhet has no server. If you press Watch, the last answers are saved in your browser and nowhere else. Your
-            browser asks Blockscout and public nodes run by PublicNode, dRPC, 1RPC and Base, so they can see the address
-            you check. DefiLlama sees only which assets need a price, and GitHub serves the public record.
+            browser asks Blockscout and public nodes run by PublicNode, dRPC, Tenderly and Base, so they can see the
+            address you check. DefiLlama sees only which assets need a price, and GitHub serves the public record.
           </p>
         </div>
         <div>
@@ -177,8 +177,9 @@ export function Method() {
         <div>
           <h2>What the total leaves out</h2>
           <p>
-            Anyone can write a contract that claims to hold a million dollars. Stuck money counts only if Morpho, Euler,
-            Aave or Spark confirm the contract is theirs. Money that arrives in the simulation always counts.
+            Anyone can write a contract that claims to hold a million dollars, or that pays only in a simulation. The
+            total has only the contracts that Akhet recognises: those that Morpho, Euler, Aave and Spark confirm are
+            theirs, and the savings vaults of Sky and Ethena. What leaves the others is shown apart.
           </p>
           <p>Deposits without a dollar price, or without a clear answer, are listed but not added.</p>
         </div>
