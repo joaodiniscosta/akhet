@@ -239,33 +239,44 @@ for (const [name, folder] of VERSIONS) {
 // Anvil asks for one value at a time and gives up easily. This stands between it and the nodes: it remembers, waits its
 // turn, and goes to the next node when one refuses, for example because the block is a few minutes old.
 const memory = new Map();
+const tally = {};
 let busy = 0;
+const PLAIN =
+  /^eth_(chainId|blockNumber|gasPrice|get(BlockBy(Number|Hash)|TransactionCount|Code|Balance|StorageAt|Proof))$/;
 async function ask(body) {
-  const { method, params } = body;
+  const { method, params = [] } = body;
+  // The fork's own transactions are nobody else's business, and Anvil has another way when a method isn't there.
+  if (/^eth_getTransaction(Receipt|ByHash)$/.test(method)) return { jsonrpc: '2.0', id: body.id, result: null };
+  if (!PLAIN.test(method)) return { jsonrpc: '2.0', id: body.id, error: { code: -32601, message: 'Method not found' } };
   const key = JSON.stringify([method, params]);
   if (!memory.has(key)) {
     const work = (async () => {
-      while (busy >= 6) await new Promise((r) => setTimeout(r, 20));
+      while (busy >= 10) await new Promise((r) => setTimeout(r, 20));
       busy += 1;
       try {
         let last;
-        for (let round = 0; round < 7; round++) {
+        for (let round = 0; round < 5; round++) {
+          let nothing = 0;
           for (const node of chain.nodes) {
             try {
               const r = await fetch(node.url, {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-                signal: AbortSignal.timeout(20000),
+                signal: AbortSignal.timeout(10000),
               });
               const j = await r.json();
               if (j.result !== undefined && j.result !== null) return { result: j.result };
+              if (j.result === null) nothing += 1;
               last = j.error ?? { code: -1, message: 'nothing' };
             } catch (e) {
               last = { code: -1, message: e.message };
             }
+            tally[`${method} ${new URL(node.url).host} ${String(last.message).slice(0, 60)}`] ??= 0;
+            tally[`${method} ${new URL(node.url).host} ${String(last.message).slice(0, 60)}`] += 1;
           }
-          await new Promise((r) => setTimeout(r, 400 * 2 ** round));
+          if (nothing) return { result: null }; // such as a transaction that only the fork knows
+          await new Promise((r) => setTimeout(r, 300 * 2 ** round));
         }
         memory.delete(key);
         return { error: last };
@@ -344,7 +355,11 @@ async function send(f, c, to, data, payee = c.owner) {
     const before = await count();
     await f.ask('evm_setNextBlockTimestamp', [f.time + 1]);
     const hash = await f.ask('eth_sendTransaction', [{ from: c.owner, to, data, gas: numberToHex(GAS) }]);
-    const receipt = await f.ask('eth_getTransactionReceipt', [hash]);
+    let receipt = null;
+    for (let i = 0; !receipt && i < 1200; i++) {
+      receipt = await f.ask('eth_getTransactionReceipt', [hash]); // it's mined a moment after it's sent
+      if (!receipt) await new Promise((r) => setTimeout(r, 50));
+    }
     if (!receipt) throw new Error('the transaction was not mined');
     return { ok: receipt.status === '0x1', gas: Number(receipt.gasUsed), received: (await count()) - before };
   } catch (e) {
@@ -444,7 +459,10 @@ for (let k = 0; k < cases.length; k += SIZE) {
       if (!c.truth.fault)
         c.soon = { after: tip - block, ...(await again(g, c, c.answers[newest]).catch(() => ({ fault: true }))) };
     g.stop();
-    log(`${k + chunk.length} of ${cases.length}, block ${block}, then ${tip - block} blocks later`);
+    const done = chunk.filter((c) => !c.truth.fault).length;
+    log(
+      `${done} of ${chunk.length} executed, ${k + chunk.length} of ${cases.length}, block ${block}, then ${tip - block} blocks later`,
+    );
   } catch (e) {
     log('chunk failed:', e.message);
     for (const c of chunk) c.truth = { ...c.truth, fault: c.truth?.fault ?? e.message.slice(0, 200) };
