@@ -1,8 +1,9 @@
 import { lower } from './abi.ts';
 import { CHAINS } from './chains.ts';
-import { isAddress, isDust, madeBy, positionsOf, reservesOf, tokensOf } from './discover.ts';
+import { isAddress, isDust, listedBy, madeBy, positionsOf, reservesOf, tokensOf } from './discover.ts';
 import type { ListState } from './discover.ts';
 import { drill, openings } from './drill.ts';
+import { writtenDown } from './ledgers.ts';
 import { pricesOf, usd } from './prices.ts';
 import { signerOf } from './probe.ts';
 import { createRpc, paired } from './rpc.ts';
@@ -11,6 +12,7 @@ import type { Address, Chain, Options, Position, Result } from './types.ts';
 export { CHAINS };
 export { totals } from './totals.ts';
 export { marketBoard } from './board.ts';
+export { checkExit, exitKey, findExits, readKey, receiptOf } from './exit.ts';
 
 export interface Watcher {
   /** Called once, with every deposit found, before any of them is tested. */
@@ -34,21 +36,24 @@ export async function checkChain(
   const rpc = createRpc(chain.nodes, options);
   const sure = paired(rpc);
   const block = await rpc.block();
-  const [{ tokens: listed, list }, reserves, signer, recorded] = await Promise.all([
+  const [{ tokens: listed, list }, reserves, signer, recorded, lists, written] = await Promise.all([
     tokensOf(chain, owner, options),
     reservesOf(sure, Object.keys(chain.pools) as Address[], block),
     signerOf(rpc, owner, block),
     vaults?.().catch(() => []) ?? [],
+    listedBy(sure, chain, block),
+    writtenDown(sure, chain, owner, block),
   ]);
   const made = list === 'whole' ? [] : await madeBy(sure, chain, block).catch(() => []);
-  const all = await positionsOf(
-    sure,
-    chain,
-    owner,
-    [...new Set([...listed, ...recorded.filter(isAddress).map(lower), ...made, ...reserves.map((r) => r.receipt)])],
-    block,
-    reserves,
-  );
+  const tokens = new Set([
+    ...listed,
+    ...recorded.filter(isAddress).map(lower),
+    ...made,
+    ...lists.keys(),
+    ...(Object.keys(chain.vaults) as Address[]),
+    ...reserves.map((r) => r.receipt),
+  ]);
+  const all = [...(await positionsOf(sure, chain, owner, [...tokens], block, reserves, lists)), ...written];
   const kept = all.filter((p) => !isDust(p));
   const prices = await pricesOf(
     sure,

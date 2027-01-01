@@ -26,6 +26,9 @@ const chainOf = (nodes = NODES) => ({
   slug: 'ethereum',
   oracle: ORACLE,
   factories: [{ at: FACTORY, ask: 'isVaultV2', maker: 'Morpho' }],
+  lists: [],
+  comets: {},
+  spokes: {},
   pools: { [POOL]: 'Aave V3' },
   vaults: { [SAVINGS]: 'Sky' },
 });

@@ -1,10 +1,29 @@
-import { decodeErrorResult, parseAbi, toFunctionSelector } from 'viem';
+import { decodeErrorResult, encodeErrorResult, parseAbi, toFunctionSelector } from 'viem';
 import type { Hex, Refusal, RefusalKind } from './types.ts';
 
 const KNOWN: Partial<Record<RefusalKind, string[]>> = {
-  cash: ['NotEnoughLiquidity()', 'InsufficientLiquidity()', 'TransferReverted()', 'E_InsufficientCash()'],
-  debt: ['HealthFactorLowerThanLiquidationThreshold()', 'LtvValidationFailed()', 'E_AccountLiquidity()'],
-  paused: ['ReservePaused()', 'EnforcedPause()', 'Paused()', 'E_OperationDisabled()'],
+  cash: [
+    'NotEnoughLiquidity()',
+    'InsufficientLiquidity()',
+    'InsufficientLiquidity(uint256)',
+    'TransferReverted()',
+    'E_InsufficientCash()',
+  ],
+  debt: [
+    'HealthFactorLowerThanLiquidationThreshold()',
+    'HealthFactorBelowThreshold()',
+    'NotCollateralized()',
+    'LtvValidationFailed()',
+    'E_AccountLiquidity()',
+  ],
+  paused: [
+    'ReservePaused()',
+    'SpokeHalted()',
+    'SpokeNotActive()',
+    'EnforcedPause()',
+    'Paused()',
+    'E_OperationDisabled()',
+  ],
   gate: ['CannotReceiveAssets()', 'CannotSendShares()', 'CannotReceiveShares()', 'CannotSendAssets()'],
   wait: [
     'OperationNotAllowed()',
@@ -19,6 +38,7 @@ const BY_SELECTOR = new Map<string, Readonly<Refusal>>(
 );
 // Older Aave markets answer with a number.
 const AAVE: Record<string, RefusalKind> = { 27: 'paused', 29: 'paused', 35: 'debt', 57: 'debt' };
+const FLUID_CASH = encodeErrorResult({ abi: parseAbi(['error FluidLiteVaultError(uint256)']), args: [20005n] });
 const plain = parseAbi(['error Error(string)', 'error Panic(uint256)']);
 
 /** Reads the contract's own refusal. `said` is quoted to the person; `kind` picks the explanation. */
@@ -26,6 +46,8 @@ export function readRefusal(data: Hex | undefined): Refusal {
   if (!data || data.length < 10) return { kind: 'silent', said: '' };
   const known = BY_SELECTOR.get(data.slice(0, 10).toLowerCase());
   if (known) return { ...known }; // a copy: whoever asked may change it
+  // Fluid's vaults give numbers. This one is what fLiteUSD says to any amount above the cash it can reach.
+  if (data.toLowerCase() === FLUID_CASH) return { kind: 'cash', said: 'error 20005' };
   try {
     const { errorName, args } = decodeErrorResult({ abi: plain, data });
     if (errorName === 'Panic') return { kind: Number(args[0]) === 0x11 ? 'shortfall' : 'silent', said: '' };

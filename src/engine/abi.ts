@@ -30,6 +30,9 @@ export const abi = parseAbi([
   'function isMetaMorpho(address) view returns (bool)',
   'function isVaultV2(address) view returns (bool)',
   'function isProxy(address) view returns (bool)',
+  'function allTokens() view returns (address[])',
+  'function totalAssets() view returns (uint256)',
+  'function convertToShares(uint256) view returns (uint256)',
   'function getProxyListLength() view returns (uint256)',
   'function getProxyListSlice(uint256 start, uint256 end) view returns (address[])',
   'function leave(address target, bytes exit, address asset) returns (bytes32 mark, uint256 outcome, uint256 received, bytes said)',
@@ -45,6 +48,7 @@ export type Returned<A extends Abi, N extends ContractFunctionName<A>> = DecodeF
 /** The two directions of an ABI. The names, arguments and answers are checked against the ABI itself. */
 export function coder<const A extends Abi>(abi: A) {
   return {
+    abi,
     encode: <N extends ContractFunctionName<A>>(functionName: N, args?: Args<A, N>): Hex =>
       encodeFunctionData({ abi, functionName, args: args ?? [] } as EncodeFunctionDataParameters),
 

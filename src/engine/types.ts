@@ -82,6 +82,12 @@ export interface Factory {
   maker: string;
 }
 
+/** A factory that only says what it made as a list. It can be read whole, so its vaults are found without the index. */
+export interface Maker {
+  at: Address;
+  maker: string;
+}
+
 export interface Chain {
   id: number;
   slug: string;
@@ -96,10 +102,15 @@ export interface Chain {
   main: Address;
   /** Each factory can say whether it made a vault. That can't be faked by the vault itself. */
   factories: Factory[];
+  lists: Maker[];
   /** Single vaults that no factory made, by address in lower case, and who runs them. */
   vaults: Record<Address, string>;
   /** Markets that work like Aave's, by address in lower case. */
   pools: Record<Address, string>;
+  /** Compound's markets, one for each asset that it lends, by address in lower case. */
+  comets: Record<Address, string>;
+  /** The places to deposit in Aave's version 4, by address in lower case. Each one has several reserves. */
+  spokes: Record<Address, string>;
 }
 
 /** An asset of a market, with the token that people get for depositing it. */
@@ -133,6 +144,8 @@ interface Deposit {
   maker: string | null;
   /** Dollars for one unit of the asset. Null when nobody has a price. */
   price: number | null;
+  /** What to pretend, for a deposit that doesn't exist. */
+  state?: State;
 }
 
 /** Shares in a standard vault. */
@@ -142,9 +155,19 @@ export interface VaultPosition extends Deposit {
   forced: boolean;
 }
 
-/** A deposit in a market that works like Aave's. */
+/**
+ * How a market keeps its deposits. Aave gave out a receipt token for each until version 4. Since then, and in Compound
+ * from the start, they're only written down in the contract, which is then both `token` and `pool`.
+ */
+export type Style = 'aave' | 'compound' | 'spoke';
+
+/** A deposit in a lending market. */
 export interface MarketPosition extends Deposit {
   kind: 'market';
+  /** Without one, it works like Aave's first three versions. */
+  style?: Style;
+  /** Which of the deposits that one contract can keep for somebody: a reserve's number, or an asset left as cover. */
+  part?: string;
   pool: Address;
   /** What the market holds of the asset right now. */
   cash?: bigint;

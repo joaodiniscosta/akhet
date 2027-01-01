@@ -93,6 +93,20 @@ export async function madeBy(rpc: Rpc, chain: Chain, block: number): Promise<Add
   return slices.flatMap((s) => (decode('getProxyListSlice', s) ?? []).map(lower));
 }
 
+/** The vaults of the makers that give a whole list, and who made each one. */
+export async function listedBy(rpc: Rpc, chain: Chain, block: number): Promise<Map<Address, string>> {
+  const answers = await inGroups(
+    rpc,
+    chain.lists.map(({ at }) => ({ to: at, data: encode('allTokens') })),
+    block,
+  );
+  return new Map(
+    chain.lists.flatMap(({ maker }, i) =>
+      (decode('allTokens', answers[i]) ?? []).slice(0, 500).map((at) => [lower(at), maker] as const),
+    ),
+  );
+}
+
 /** Every asset and receipt token of the given markets, read from the chain, so these never depend on the index. */
 export async function reservesOf(rpc: Rpc, pools: Address[], block: number): Promise<Reserve[]> {
   const lists = await inGroups(
@@ -189,6 +203,7 @@ export async function positionsOf(
   tokens: Address[],
   block: number,
   reserves: Reserve[] = [],
+  made: Map<Address, string> = new Map(),
 ): Promise<Unpriced[]> {
   const receipts = new Set(reserves.map((r) => r.receipt));
   const listed = new Set(reserves.map((r) => r.pool));
@@ -279,7 +294,7 @@ export async function positionsOf(
     const value = decode('convertToAssets', details[i * 3 + 2]);
     if (!value) return [];
     const factory = factoryOf.get(p.token);
-    const maker = factory?.maker ?? chain.vaults[p.token] ?? null;
+    const maker = factory?.maker ?? made.get(p.token) ?? chain.vaults[p.token] ?? null;
     return [
       {
         ...p,
