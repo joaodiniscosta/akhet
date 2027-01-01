@@ -1,4 +1,5 @@
 import Horizon from './Horizon.jsx';
+import { HOME } from './links.js';
 
 const STUDY = [
   ['Under $1,000', 349, 21],
@@ -25,10 +26,12 @@ export function About() {
           <h2>When it’s useful</h2>
           <ul>
             <li>
-              <strong>Before you deposit.</strong> See how much of a market could leave now, and how much is lent out.
+              <strong>Before you deposit.</strong> Paste a vault’s address or link, and see whether your amount could
+              leave today, and how the exit went over the last 90 days.
             </li>
             <li>
-              <strong>While you hold.</strong> Check an address in seconds, and see which deposits are stuck and why.
+              <strong>While you hold.</strong> Check an address in seconds, and see which deposits are stuck, why, and
+              how long it took before.
             </li>
             <li>
               <strong>When news breaks.</strong> Get the steps to withdraw straight from the contract, even if the
@@ -87,6 +90,10 @@ export function About() {
           </p>
         </div>
         <div>
+          <h2>What it looks like when an exit closes</h2>
+          <p>
+            <a href={`${HOME}fluid/`}>Ninety days of trying to leave Fluid’s USD vault</a>, measured from old blocks.
+          </p>
           <h2>The name</h2>
           <p>Akhet is Egyptian for the horizon, the place where the sun gets out.</p>
         </div>
@@ -103,8 +110,8 @@ export function Method() {
         <li>
           <h2>It finds your deposits</h2>
           <p>
-            It reads the tokens the address holds, and every receipt from the main Aave and Spark markets. Then it asks
-            each contract whether it’s a vault share or a market receipt.
+            It reads the tokens the address holds, and asks each contract whether it’s a vault share or a market
+            receipt. Aave, Spark and Compound are asked directly, because some of their deposits aren’t tokens.
           </p>
         </li>
         <li>
@@ -169,7 +176,7 @@ export function Method() {
           <p>
             Every few hours, a pretend depositor tries to leave each vault with $10,000, $100,000, $1 million and $10
             million. A node is told, for one simulated call, that the pretend address owns that many shares. No real
-            wallet is looked at.
+            wallet is looked at. Testing a vault before you deposit works the same way, with the amount you choose.
           </p>
         </div>
       </div>
@@ -178,16 +185,17 @@ export function Method() {
           <h2>What the total leaves out</h2>
           <p>
             Anyone can write a contract that claims to hold a million dollars, or that pays only in a simulation. The
-            total has only the contracts that Akhet recognises: those that Morpho, Euler, Aave and Spark confirm are
-            theirs, and the savings vaults of Sky and Ethena. What leaves the others is shown apart.
+            total has only the contracts that Akhet recognises: the markets of Aave, Spark and Compound, the vaults that
+            Morpho, Euler and Fluid confirm are theirs, and a short list that includes the savings vaults of Sky and
+            Ethena. What leaves the others is shown apart.
           </p>
           <p>Deposits without a dollar price, or without a clear answer, are listed but not added.</p>
         </div>
         <div>
           <h2>What it doesn’t check</h2>
           <p>
-            Aave V4, Lido, Compound, Uniswap positions, deposits locked in staking contracts, and other networks. It
-            doesn’t judge whether a vault is a good place for your money.
+            Lido, Uniswap positions, deposits locked in staking contracts, Compound’s old version 2, and other networks.
+            It doesn’t judge whether a vault is a good place for your money.
           </p>
           <p>
             Each deposit is tested on its own, so two that depend on the same cash might not both get out. In a rush for

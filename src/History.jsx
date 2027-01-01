@@ -4,7 +4,9 @@ import Strip from './Strip.jsx';
 import Sun from './Sun.jsx';
 import { useSort } from './sort.jsx';
 import { CHAINS } from './engine/chains.ts';
-import { DAYS, RECORD, SIZE, feedOf } from './record.js';
+import { HOME } from './links.js';
+import { DAYS, RECORD, SIZE, feedOf, linkOf } from './record.js';
+import { venue } from '../history/format.mjs';
 import { dollars } from './format.js';
 import { mixes } from './words.js';
 
@@ -63,8 +65,9 @@ export default function History({ record, failed }) {
         {works.length} of {live.length} exits could pay out $100,000 now
       </h1>
       <p className="lead">
-        Akhet tries to leave every vault on Morpho’s list and every asset in Aave’s main markets, on Ethereum and Base,
-        if it holds over $1{'\u00a0'}million. It uses a pretend depositor, so nobody’s wallet is on record.
+        Akhet tries to leave the vaults of Morpho’s list and of Fluid, and every asset in the markets of Aave and
+        Compound, on Ethereum and Base, if it holds over $1{'\u00a0'}million. It uses a pretend depositor, so nobody’s
+        wallet is on record.
       </p>
       <div className="figures">
         <dl>
@@ -140,9 +143,10 @@ export default function History({ record, failed }) {
               {shown.map((e) => (
                 <tr key={e.key}>
                   <th scope="row">
-                    {e.name} {mixes(e.name) && <span className="note">Look-alike letters</span>}
+                    <a href={`${HOME}#${linkOf(e.key)}`}>{e.name}</a>{' '}
+                    {mixes(e.name) && <span className="note">Look-alike letters</span>}
                     <span className="place">
-                      {e.type === 'market' ? 'Aave V3' : 'Morpho'}, {CHAINS[e.chain].name}
+                      {venue(e)}, {CHAINS[e.chain].name}
                     </span>
                   </th>
                   <td className="n">{dollars(e.all)}</td>

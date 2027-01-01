@@ -10,11 +10,11 @@ import { feedOf, keyOf } from './record.js';
 import { CHAINS, totals } from './engine/index.ts';
 import { usd } from './engine/prices.ts';
 import { amount, dollars, percent } from './format.js';
-import { because, byHand, headline, mayCompete, mixes, reason, status } from './words.js';
+import { because, byHand, headline, mayCompete, mixes, pastOf, reason, status } from './words.js';
 
 const FIRST = 25;
 const money = (p, value) => (p.price === null ? amount(value, p.unit) : dollars(usd(p, value)));
-const key = (p) => `${p.chain}${p.token}`;
+const key = (p) => `${p.chain}${p.token}${p.part ?? ''}`; // one contract can keep several deposits
 const names = (chains, list) =>
   Object.entries(chains)
     .filter(([, c]) => list(c))
@@ -129,6 +129,7 @@ function Detail({ p, r, owner, past }) {
         {past && (
           <>
             <Strip exit={past} />
+            {isLimited({ r }) && pastOf(past) && <p>{pastOf(past)}</p>}
             <p>
               <Copy value={feedOf(past.key)}>Copy alert feed</Copy>
             </p>
@@ -322,7 +323,7 @@ export default function Results({ owner, asked, chains, positions, busy, record,
     if (!listed.length) {
       if (failed.includes(' and ')) return 'The check couldn’t run';
       return whole
-        ? 'No deposits found in Aave, Spark or standard vaults'
+        ? 'No deposits found in Aave, Spark, Compound or standard vaults'
         : 'No deposits found, but the check is incomplete';
     }
     if (busy) return `Testing ${count(listed.length, 'deposit', 'deposits')}`;
@@ -399,14 +400,14 @@ export default function Results({ owner, asked, chains, positions, busy, record,
       )}
       {cut && ready && (
         <p className="caution">
-          This address holds a lot of tokens on {cut}, so some vaults may be missing. Aave and Spark were still checked,
-          and so were the vaults that Akhet could find by itself.
+          This address holds a lot of tokens on {cut}, so some vaults may be missing. Aave, Spark and Compound were
+          still checked, and so were the vaults that Akhet could find by itself.
         </p>
       )}
       {missing && ready && (
         <p className="caution">
-          The public token list for {missing} didn’t answer. Aave and Spark were checked straight from the chain, and so
-          were the vaults that Akhet could find by itself, but others may be missing.
+          The public token list for {missing} didn’t answer. Aave, Spark and Compound were checked straight from the
+          chain, and so were the vaults that Akhet could find by itself, but others may be missing.
         </p>
       )}
 
@@ -522,7 +523,7 @@ export default function Results({ owner, asked, chains, positions, busy, record,
                     p={p}
                     r={r}
                     owner={owner}
-                    past={record?.byKey.get(keyOf(CHAINS[p.chain], p.token))}
+                    past={record?.byKey.get(keyOf(CHAINS[p.chain], p.token, p.part))}
                     isActive={active === key(p)}
                     isOpen={open[key(p)]}
                     onToggle={toggle}

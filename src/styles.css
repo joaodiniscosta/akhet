@@ -215,6 +215,10 @@ main {
   gap: 8px 14px;
   align-items: center;
 }
+.under strong {
+  color: var(--light);
+  font-weight: 600;
+}
 .address {
   overflow-wrap: anywhere;
 }
@@ -237,7 +241,7 @@ main {
   border-color: var(--light);
   color: #000;
 }
-.quiet:hover {
+.quiet:not([aria-pressed='true']):hover {
   border-color: var(--light);
   color: var(--light);
 }
@@ -662,6 +666,39 @@ footer {
 .below li span {
   color: var(--dim);
   margin-right: 8px;
+}
+.below.is-first {
+  margin-top: 0;
+}
+.below p {
+  max-width: 62ch;
+}
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 18px;
+}
+.sizes > span:first-child {
+  color: var(--dim);
+}
+.sizes > [role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.sizes input {
+  width: 11rem;
+  padding: 5px 12px;
+  border: 1px solid #555;
+  background: var(--night);
+  color: var(--light);
+  font-size: 1rem;
+}
+.sizes input::placeholder {
+  color: var(--dim);
+  opacity: 1;
 }
 .nothing {
   color: var(--dim);
