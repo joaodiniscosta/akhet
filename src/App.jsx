@@ -86,7 +86,7 @@ async function understand(text) {
     (keys) => keys.find((key) => readKey(key).chain === asked.near) ?? keys[0],
     () => null,
   );
-  return { owner, at: owner, exit };
+  return { owner, at: owner, name: asked.name, exit };
 }
 
 /** Runs the check on every chain. Each reports as it goes, and one that fails doesn't stop the other. */
@@ -180,7 +180,7 @@ export default function App() {
       setNews([]);
       setState((s) => ({ ...s, error: '' }));
       try {
-        const { key, owner, at, exit } = await understand(input);
+        const { key, owner, at, name, exit } = await understand(input);
         if (id !== run.current) return;
         if (key) {
           openExit(key);
@@ -188,7 +188,7 @@ export default function App() {
         }
         keepIn(at);
         place.current = at;
-        setState({ ...FRESH, owner, asked: input.trim() });
+        setState({ ...FRESH, owner, asked: name ?? owner });
         exit?.then((found) => found && id === run.current && openExit(found));
         await scan(owner, {
           onChain: (chain, info) =>
