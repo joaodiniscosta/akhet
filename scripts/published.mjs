@@ -23,7 +23,9 @@ const differs = async (file) => {
   }
 };
 for (let left = 20; ; left--) {
-  const wrong = (await Promise.all(files.map(differs))).filter(Boolean);
+  const wrong = [];
+  for (let i = 0; i < files.length; i += 20)
+    wrong.push(...(await Promise.all(files.slice(i, i + 20).map(differs))).filter(Boolean));
   if (!wrong.length) break;
   if (!left) {
     console.error(`${wrong.length} of ${files.length} files aren't what was tested:\n${wrong.join('\n')}`);

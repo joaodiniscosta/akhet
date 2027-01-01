@@ -26,12 +26,12 @@ export const lastKnown = (items) =>
  * running from shrinks and gets delisted, so a list of today would drop it just when its exit closes.
  */
 export function targetsOf(listed, items) {
-  const keyOf = (t) => `${t.chain === 1 ? 'ethereum' : 'base'}:${t.at}`;
+  const keyOf = (t) => `${t.chain === 1 ? 'ethereum' : 'base'}:${t.at}${t.part === undefined ? '' : `-${t.part}`}`;
   const now = new Set(listed.map(keyOf));
   const before = Object.entries(items).filter(([key, item]) => !now.has(key) && !item.left);
   return [
     ...listed.map((t) => (items[keyOf(t)] && !items[keyOf(t)].left ? { ...t, kept: true } : t)),
-    ...before.map(([, { log, all, of, slot, left, ...t }]) => ({ ...t, kept: true })),
+    ...before.map(([, { log, all, of, slot, left, tried, ...t }]) => ({ ...t, kept: true })),
   ];
 }
 
@@ -72,6 +72,9 @@ export function gap({ times, items }, then, chains) {
   return { time: at.length ? times[at[0]] : then, missing: chains.filter((c) => !has(c)) };
 }
 
+/** The day before which an exit that joined the record later hasn't been measured yet. Once it has been, there's none. */
+export const isLate = (item, then) => item?.tried !== undefined && item.tried - then > DAY / 2;
+
 export const VERSION = 2;
 const FIRST = Date.UTC(2026, 11, 26) / 1000; // the days before this one were filled in later
 /** Version 1 filled in Base's past from the wrong days. That part is emptied, and later runs fill it in again. */
@@ -91,8 +94,12 @@ export function repaired(history) {
 export const NAMES = ['under $10,000', '$10,000', '$100,000', '$1 million', '$10 million'];
 const KEY = 2; // alerts are about the $100,000 exit
 
+/** Who runs the vault, or the name of the market. */
+export const venue = (item) => item.venue ?? (item.type === 'market' ? 'Aave V3' : 'Morpho');
+/** Whether the item is an asset in a market, and not a vault with a name of its own. */
+export const isMarket = (item) => ['market', 'comet', 'spoke'].includes(item.type);
 const where = (item) =>
-  (item.type === 'market' ? `${item.name} in Aave V3` : item.name) + (item.chain === 1 ? ' on Ethereum' : ' on Base');
+  (isMarket(item) ? `${item.name} in ${venue(item)}` : item.name) + (item.chain === 1 ? ' on Ethereum' : ' on Base');
 
 /** Exits of $100,000 that stopped working, or work again, since the last measurement. */
 export function eventsOf(before, found, items, time) {

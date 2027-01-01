@@ -1,11 +1,33 @@
 import { useEffect, useState } from 'react';
-import { latest, unpack } from '../history/format.mjs';
+import { isMarket, latest, unpack } from '../history/format.mjs';
 
 export const RECORD = 'https://raw.githubusercontent.com/joaodiniscosta/akhet/data/';
 export const SIZE = 2; // the $100,000 exit, third on the scale from 0 to 4
 export const DAYS = 90;
 export const feedOf = (key) => `${RECORD}feeds/${key.replace(':', '-')}.xml`;
-export const keyOf = (chain, at) => `${chain.slug}:${at.toLowerCase()}`;
+export const keyOf = (chain, at, part) => `${chain.slug}:${at.toLowerCase()}${part === undefined ? '' : `-${part}`}`;
+/** The same exit, as a link names it. */
+export const linkOf = (key) => key.replace(':', '-');
+
+/**
+ * Each time that the $100,000 exit was closed, oldest first, in days. It opened at some moment before the first measurement
+ * that says so, and closed after the last one that says it was open, so the lengths are close, not exact.
+ */
+export function spellsOf(log, times) {
+  const spells = [];
+  let first = null;
+  times.forEach((time, i) => {
+    const seen = unpack(log[i]);
+    if (!seen) return;
+    first ??= time;
+    const last = spells.at(-1);
+    const closed = seen.usual < SIZE;
+    if (closed && (!last || last.ended)) spells.push({ from: time, to: time, ended: false });
+    else if (!last || last.ended) return;
+    else Object.assign(last, { to: time, ended: !closed });
+  });
+  return spells.map(({ from, to, ended }) => ({ ended, whole: !ended && from === first, days: (to - from) / 86400 }));
+}
 
 let loading;
 const load = () =>
@@ -43,6 +65,7 @@ export function read({ times, items }) {
       ...item,
       days,
       now: latest(log, times),
+      spells: item.of < SIZE ? null : spellsOf(log, times),
       measured: measured.length,
       open: measured.length ? measured.reduce((s, d) => s + d.open / d.n, 0) / measured.length : null,
     };
@@ -52,7 +75,7 @@ export function read({ times, items }) {
 
 /** The vaults in the record, so that the check looks into them even if the public token list leaves them out. */
 export const vaultsIn = (chain) => async () =>
-  (await load()).exits.filter((e) => e.chain === chain.id && e.type !== 'market').map((e) => e.at);
+  (await load()).exits.filter((e) => e.chain === chain.id && !isMarket(e)).map((e) => e.at);
 
 export function useRecord(wanted) {
   const [state, setState] = useState({});

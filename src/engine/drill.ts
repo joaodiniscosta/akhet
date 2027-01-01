@@ -1,4 +1,5 @@
 import { decode, encode } from './abi.ts';
+import { comet, spoke } from './ledgers.ts';
 import { GAS, GAS_PRICE, probedCall } from './probe.ts';
 import { readRefusal } from './reasons.ts';
 import { secondExit } from './second.ts';
@@ -8,6 +9,7 @@ import type {
   ForcedExit,
   MarketPosition,
   Position,
+  Refusal,
   RefusalKind,
   Reply,
   Result,
@@ -16,11 +18,15 @@ import type {
 } from './types.ts';
 
 /** What it takes to leave: the price and the names don't matter. */
-type Leaving =
-  | (Pick<VaultPosition, 'kind' | 'token' | 'asset' | 'balance' | 'value' | 'forced'> &
-      Partial<Pick<Position, 'known'>>)
-  | (Pick<MarketPosition, 'kind' | 'token' | 'asset' | 'balance' | 'value' | 'pool' | 'cash'> &
-      Partial<Pick<Position, 'known'>>);
+type Extra = Partial<Pick<Position, 'known' | 'state'>>;
+export type Leaving =
+  | (Pick<VaultPosition, 'kind' | 'token' | 'asset' | 'balance' | 'value' | 'forced'> & Extra)
+  | (Pick<MarketPosition, 'kind' | 'style' | 'part' | 'token' | 'asset' | 'balance' | 'value' | 'pool' | 'cash'> &
+      Extra);
+
+/** Whether an exit burnt all its gas. Some tokens do that instead of saying no, when there's too little cash to pay. */
+const burnt = (r: Reply) => r.status === 'unknown' && /gas/i.test(r.message ?? '');
+const silentNode = (r: Reply) => r.status === 'unknown' && !burnt(r);
 
 /** The answer to a full exit, and the node that gave it. */
 export interface Opening {
@@ -33,20 +39,24 @@ const PARTS = 16n;
 /** Refusals that say nothing. If part of the money can leave, the rest is short of cash. */
 const VAGUE: RefusalKind[] = ['silent', 'other', 'shortfall'];
 
+/** What to ask a market for. Interest grows with each block, so all of it is asked for as the largest number there is. */
+function withdrawal(position: Extract<Leaving, { kind: 'market' }>, owner: Address, amount: bigint) {
+  const { asset, style = 'aave', part } = position;
+  const some = amount === position.balance ? ALL : amount;
+  if (style === 'spoke') return spoke.encode('withdraw', [BigInt(part ?? 0), some, owner]);
+  // Cover earns nothing, and Compound takes only its exact amount.
+  if (style === 'compound') return comet.encode('withdraw', [asset, part === undefined ? some : amount]);
+  return encode('withdraw', [asset, some, owner]);
+}
+
 /** The exact call the person would send, with the person as sender. Simulated, never signed or sent. */
 export function exitCall(position: Leaving, owner: Address, amount: bigint): Call {
-  if (position.kind === 'vault')
-    return {
-      from: owner,
-      to: position.token,
-      data: encode('redeem', [amount, owner, owner]),
-      gas: GAS,
-      gasPrice: GAS_PRICE,
-    };
+  const vault = position.kind === 'vault';
   return {
     from: owner,
-    to: position.pool,
-    data: encode('withdraw', [position.asset, amount === position.balance ? ALL : amount, owner]),
+    to: vault ? position.token : position.pool,
+    data: vault ? encode('redeem', [amount, owner, owner]) : withdrawal(position, owner, amount),
+    ...(position.state ? { state: position.state } : {}),
     gas: GAS,
     gasPrice: GAS_PRICE,
   };
@@ -55,7 +65,7 @@ export function exitCall(position: Leaving, owner: Address, amount: bigint): Cal
 /** The same exit, run by the probe from the depositor's own address, so the money that arrives can be counted. */
 export function probed(position: Leaving, owner: Address, amount: bigint, signer = owner): Call {
   const { to, data } = exitCall(position, owner, amount);
-  return probedCall(to, data, position.asset, owner, undefined, signer);
+  return probedCall(to, data, position.asset, owner, position.state, signer);
 }
 
 /** The most that the contract, or the cash it holds, seems to allow, from the smallest. Only what's worth trying. */
@@ -65,7 +75,7 @@ async function limitsOf(rpc: Rpc, position: Leaving, owner: Address, block: numb
   if (position.kind === 'market') return [position.cash ?? 0n].filter(worth);
   const { replies } = await rpc.call(
     [
-      { to: position.token, data: encode('maxRedeem', [owner]) },
+      { to: position.token, data: encode('maxRedeem', [owner]), state: position.state },
       { to: position.asset, data: encode('balanceOf', [position.token]) },
     ],
     block,
@@ -130,8 +140,7 @@ export async function drill(
   const full = first.reply;
   const result = { block, checked: 1, out: 0n, share: 0, receive: 0n, confirmed: null };
 
-  if (full.status === 'unknown')
-    return { ...result, verdict: 'unknown', why: /gas/i.test(full.message ?? '') ? 'gas' : 'node' };
+  if (silentNode(full)) return { ...result, verdict: 'unknown', why: 'node' };
 
   let best = 0n;
   let bestReply: Reply | null = null;
@@ -146,7 +155,7 @@ export async function drill(
     const tryAll = async (amounts: bigint[]) => {
       const { replies, nodes } = await rpc.call(amounts.map(attempt), block);
       result.checked += replies.length;
-      if (replies.some((r) => r.status === 'unknown')) return false;
+      if (replies.some(silentNode)) return false;
       const last = replies.findLastIndex((r) => r.status === 'ok');
       if (last >= 0) {
         low = best = amounts[last];
@@ -173,6 +182,8 @@ export async function drill(
     }
   }
 
+  // Burning all the gas could also mean that the exit needs more of it, so alone it isn't a closed exit.
+  if (best === 0n && burnt(full)) return { ...result, verdict: 'unknown', why: 'gas' };
   const receive = bestReply?.received ?? 0n;
   // A contract that accepts the call but pays nothing has not let anyone out.
   if (best > 0n && receive === 0n) return { ...result, verdict: 'unknown', why: 'answer' };
@@ -191,7 +202,7 @@ export async function drill(
       block,
     );
     result.checked += replies.length;
-    if (replies.some((r) => r.status === 'unknown')) return { ...result, verdict: 'unknown', why: 'node' };
+    if (replies.some(silentNode)) return { ...result, verdict: 'unknown', why: 'node' };
     const differs = (r: Reply, i: number) => {
       const paid = verdict === 'open' || i === 1;
       return paid ? r.status !== 'ok' : plain && r.status === 'ok';
@@ -203,7 +214,7 @@ export async function drill(
   const again = await rpc.second(questions, block, [first.node, bestNode]);
   let confirmed: boolean | null = null;
   // A node that couldn't answer hasn't disagreed: it's as if nobody had been asked.
-  if (again && again.replies.every((r) => r.status !== 'unknown')) {
+  if (again && !again.replies.some(silentNode)) {
     const [everything, some] = again.replies;
     confirmed =
       (everything.status === 'ok') === (verdict === 'open') &&
@@ -213,7 +224,11 @@ export async function drill(
   }
   if (confirmed === false) return { ...result, verdict: 'unknown', why: 'disagree', confirmed };
 
-  const refusal = full.status === 'revert' ? readRefusal(full.data) : null;
+  const refusal: Refusal | null = burnt(full)
+    ? { kind: 'shortfall', said: '' }
+    : full.status === 'revert'
+      ? readRefusal(full.data)
+      : null;
   if (
     refusal &&
     position.kind === 'market' &&
@@ -223,7 +238,7 @@ export async function drill(
     position.cash < total
   )
     refusal.kind = 'cash';
-  if (refusal && verdict === 'partial' && VAGUE.includes(refusal.kind)) refusal.kind = 'cash';
+  if (refusal && verdict === 'partial' && VAGUE.includes(refusal.kind) && !burnt(full)) refusal.kind = 'cash';
 
   const got = verdict === 'shut' ? 0n : receive;
   let forced: ForcedExit | null = null;

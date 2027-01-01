@@ -10,7 +10,7 @@
     "live": "node scripts/live.mjs",
     "probe": "node contracts/compile.mjs",
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/pages.mjs",
     "preview": "vite preview",
     "lint": "tsc && eslint . && prettier --check .",
     "format": "prettier --write .",

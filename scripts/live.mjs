@@ -1,10 +1,13 @@
 // Runs the real check against the real nodes, with an address that belongs to an institution: npm run live
-import { CHAINS, checkChain, marketBoard, totals } from '../src/engine/index.ts';
+import { CHAINS, checkChain, checkExit, marketBoard, totals } from '../src/engine/index.ts';
 import { createRpc } from '../src/engine/rpc.ts';
 import { probed } from '../src/engine/drill.ts';
 import { encode, decode } from '../src/engine/abi.ts';
-import { NOBODY, ladder, slotOf } from '../src/engine/pretend.ts';
+import { NOBODY, ladder, place, sharesFor, slotOf } from '../src/engine/pretend.ts';
+import { spokeReserves, writtenDown } from '../src/engine/ledgers.ts';
+import { listedBy } from '../src/engine/discover.ts';
 import { secondExit } from '../src/engine/second.ts';
+import { isMarket } from '../history/format.mjs';
 import { listed } from '../history/measure.mjs';
 import { dollars, percent } from '../src/format.js';
 
@@ -19,7 +22,7 @@ const recorded = (chain) => async () => {
   const response = await fetch('https://raw.githubusercontent.com/joaodiniscosta/akhet/data/history.json');
   const { items } = await response.json();
   return Object.values(items)
-    .filter((v) => v.chain === chain.id && v.type !== 'market')
+    .filter((v) => v.chain === chain.id && !isMarket(v))
     .map((v) => v.at);
 };
 const problems = [];
@@ -63,6 +66,52 @@ for (const chain of Object.values(CHAINS)) {
       (await Promise.all(chain.factories.map((f) => says(f, VAULT)))).includes(true),
       'a real Morpho vault is recognised',
     );
+}
+
+// The markets that write deposits down. A deposit that's pretended in each of them has to be found, and for what it is.
+for (const chain of Object.values(CHAINS)) {
+  const rpc = createRpc(chain.nodes);
+  const block = await rpc.block();
+  must((await listedBy(rpc, chain, block)).size > 4, `${chain.name}: Fluid's factory lists its vaults`);
+  const reserves = await spokeReserves(rpc, chain, block);
+  const empty = Object.keys(chain.spokes).filter((at) => !reserves.some((r) => r.spoke === at));
+  must(!empty.length, `${chain.name}: ${reserves.length} reserves in Aave V4, and no spoke without any ${empty}`);
+  const comet = Object.keys(chain.comets)[0];
+  const r = reserves[0];
+  const wanted = [
+    { t: { kind: 'market', style: 'compound', at: comet }, first: [5] },
+    { t: { kind: 'market', style: 'spoke', at: r.spoke, part: r.part }, first: [6] },
+  ];
+  const amount = 12_345_678n;
+  const shares = await sharesFor(
+    rpc,
+    wanted.map(({ t }) => ({ t, assets: amount })),
+    block,
+  );
+  const state = {};
+  for (const [i, { t, first }] of wanted.entries()) {
+    const slot = await slotOf(rpc, t.at, block, first, t.part);
+    state[t.at] = { [place(slot, t.part)]: `0x${shares[i].toString(16).padStart(64, '0')}` };
+  }
+  const pretending = {
+    ...rpc,
+    call: (calls, b) =>
+      rpc.call(
+        calls.map((c) => ({ ...c, state })),
+        b,
+      ),
+  };
+  const found = await writtenDown(pretending, chain, NOBODY, block);
+  must(
+    found.length === 2 && found.every((p) => p.value <= amount + 10n && p.value > amount - 10n && p.cash > 0n),
+    `${chain.name}: finds ${found.map((p) => `${p.value} ${p.symbol} in ${p.title}`).join(' and ')}`,
+  );
+  let answer;
+  await checkExit(chain, comet, 1000, { onAmount: (a) => (answer = a.result) });
+  must(
+    ['open', 'partial', 'shut'].includes(answer?.verdict),
+    `${chain.name}: ${chain.comets[comet]} is ${answer?.verdict} for $1,000`,
+  );
 }
 
 const board = await marketBoard(CHAINS[1]);

@@ -20,7 +20,7 @@ export default [
     },
   },
   {
-    files: ['test/**', 'scripts/**', 'history/**', 'contracts/**', 'audit/**', '*.config.js'],
+    files: ['test/**', 'scripts/**', 'history/**', 'contracts/**', 'audit/**', 'fluid/**', '*.config.js'],
     languageOptions: { globals: globals.node },
   },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },

@@ -10,7 +10,7 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import http from 'node:http';
-import { encodeAbiParameters, encodeFunctionData, keccak256, numberToHex, parseAbi } from 'viem';
+import { encodeFunctionData, numberToHex, parseAbi } from 'viem';
 
 const [id = '1', out = 'matrix.json', ...folders] = process.argv.slice(2);
 const engine = (folder, file) => import(pathToFileURL(resolve(folder, file)).href);
@@ -22,9 +22,10 @@ const { createRpc } = await engine(MAIN, 'rpc.ts');
 const { exitCall } = await engine(MAIN, 'drill.ts');
 const { reservesOf, positionsOf, inGroups, isDust } = await engine(MAIN, 'discover.ts');
 const { pricesOf } = await engine(MAIN, 'prices.ts');
-const { NOBODY, slotOf } = await engine(MAIN, 'pretend.ts');
+const { NOBODY, place, sharesFor, slotOf } = await engine(MAIN, 'pretend.ts');
 const { decode, encode } = await engine(MAIN, 'abi.ts');
-const { listed } = await import('../history/measure.mjs');
+const { hub, spoke } = await engine(MAIN, 'ledgers.ts');
+const { listed, others } = await import('../history/measure.mjs');
 
 const chain = CHAINS[id];
 const TREASURY = {
@@ -39,8 +40,6 @@ const more = parseAbi([
   'function getProxyListLength() view returns (uint256)',
   'function getProxyListSlice(uint256,uint256) view returns (address[])',
   'function totalAssets() view returns (uint256)',
-  'function convertToShares(uint256) view returns (uint256)',
-  'function getReserveNormalizedIncome(address) view returns (uint256)',
 ]);
 const enc = (functionName, args = []) => encodeFunctionData({ abi: more, functionName, args });
 const num = (hex) => (hex && hex.length >= 66 ? BigInt(hex.slice(0, 66)) : 0n);
@@ -79,12 +78,25 @@ proxies.forEach((at, i) => {
   const asset = decode('asset', assets[i])?.toLowerCase();
   if (asset) targets.push({ group: 'Euler', at, asset, kind: 'vault', forced: false });
 });
-// The savings vaults that Akhet recognises by address.
-const savings = Object.keys(chain.vaults ?? {});
-const inside = await read(savings.map((to) => ({ to, data: encode('asset') })));
-savings.forEach((at, i) =>
-  targets.push({ group: 'Savings', at, asset: decode('asset', inside[i]).toLowerCase(), kind: 'vault', forced: false }),
-);
+// Fluid's vaults, the ones that Akhet recognises by address, Compound's markets and the reserves of Aave's version 4.
+for (const { type, venue, ...t } of await others(chain, rpc, block))
+  targets.push(
+    type === 'vault'
+      ? { ...t, group: venue === 'Fluid' ? 'Fluid' : 'Savings', kind: 'vault', forced: false }
+      : {
+          ...t,
+          group: type === 'comet' ? 'Compound' : 'Aave V4',
+          kind: 'market',
+          style: type === 'comet' ? 'compound' : 'spoke',
+          pool: t.at,
+        },
+  );
+const tokenized = Object.keys(chain.vaults).filter((at) => chain.vaults[at] === 'Aave');
+const inside = await read(tokenized.map((to) => ({ to, data: encode('asset') })));
+tokenized.forEach((at, i) => {
+  const asset = decode('asset', inside[i])?.toLowerCase();
+  if (asset) targets.push({ group: 'Aave V4 vaults', at, asset, kind: 'vault', forced: false });
+});
 for (const r of reserves)
   targets.push({
     group: chain.pools[r.pool],
@@ -103,36 +115,31 @@ const facts = await read(
   targets.flatMap((t) => [
     { to: t.asset, data: encode('decimals') },
     { to: t.asset, data: encode('symbol') },
-    { to: t.at, data: t.kind === 'vault' ? enc('totalAssets') : encode('totalSupply') },
-    t.kind === 'vault'
-      ? { to: t.at, data: enc('convertToShares', [10n ** 30n]) }
-      : { to: t.pool, data: enc('getReserveNormalizedIncome', [t.asset]) },
-    { to: t.asset, data: encode('balanceOf', [t.at]) },
+    t.style === 'spoke'
+      ? { to: t.at, data: spoke.encode('getReserveSuppliedAssets', [BigInt(t.part)]) }
+      : { to: t.at, data: t.kind === 'vault' ? enc('totalAssets') : encode('totalSupply') },
   ]),
 );
 targets.forEach((t, i) => {
-  const [decimals, symbol, all, rate, cash] = facts.slice(i * 5, i * 5 + 5);
+  const [decimals, symbol, all] = facts.slice(i * 3, i * 3 + 3);
   Object.assign(t, {
     decimals: decode('decimals', decimals),
     symbol: decode('symbol', symbol) ?? '?',
     all: num(all),
-    rate: num(rate),
-    cash: num(cash),
   });
   t.price = prices.get(t.asset) ?? 0;
   t.dollars = t.decimals === undefined ? 0 : (Number(t.all) / 10 ** t.decimals) * t.price;
 });
-const place = (slot) =>
-  keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [NOBODY, BigInt(slot)]));
 const pretend = [];
 const PER_GROUP = { 'Morpho v2': 35, 'Morpho v1': 20, Euler: 20 };
 for (const group of new Set(targets.map((t) => t.group))) {
   const mine = targets
-    .filter((t) => t.group === group && t.dollars >= 20_000 && t.rate)
+    .filter((t) => t.group === group && t.dollars >= 20_000)
     .sort((a, b) => b.dollars - a.dollars)
     .slice(0, PER_GROUP[group] ?? 12);
   for (const [i, t] of mine.entries()) {
-    const slot = await slotOf(rpc, t.at, block, [12, 0, 52]).catch(() => null);
+    const first = { compound: [5, 6], spoke: [6] }[t.style] ?? [12, 0, 52];
+    const slot = await slotOf(rpc, t.at, block, first, t.part).catch(() => null);
     if (slot === null) {
       log('no balance slot found', group, t.at);
       continue;
@@ -146,16 +153,25 @@ for (const group of new Set(targets.map((t) => t.group))) {
     for (const [size, dollars] of chosen) {
       if (!dollars) continue;
       const value = (BigInt(Math.floor((dollars / t.price) * 1e6)) * 10n ** BigInt(t.decimals)) / 1000000n;
-      const stored = t.kind === 'vault' ? (value * t.rate) / 10n ** 30n : (value * 10n ** 27n) / t.rate;
-      const state = { [t.at]: { [place(slot)]: numberToHex(stored, { size: 32 }) } };
-      pretend.push({ owner: NOBODY, group, size, state, t, slot: place(slot), stored });
+      const [stored] = await sharesFor(rpc, [{ t, assets: value }], block);
+      if (!stored) continue;
+      const where = place(slot, t.part);
+      const state = { [t.at]: { [where]: numberToHex(stored, { size: 32 }) } };
+      pretend.push({ owner: NOBODY, group, size, state, t, slot: where, stored });
     }
   }
 }
 /** What a deposit is worth and what its market holds at this block, read from the contracts as Akhet would. */
 async function refresh(cases) {
   const { replies: held } = await rpc.call(
-    cases.map((c) => ({ to: c.at, data: encode('balanceOf', [c.owner]), state: c.state })),
+    cases.map((c) => ({
+      to: c.at,
+      data:
+        c.style === 'spoke'
+          ? spoke.encode('getUserSuppliedAssets', [BigInt(c.part), c.owner])
+          : encode('balanceOf', [c.owner]),
+      state: c.state,
+    })),
     block,
   );
   cases.forEach((c, i) => (c.balance = num(held[i].data)));
@@ -164,13 +180,15 @@ async function refresh(cases) {
       c.kind === 'vault'
         ? { to: c.at, data: encode('convertToAssets', [c.balance]) }
         : { to: c.asset, data: encode('decimals') },
-      { to: c.asset, data: encode('balanceOf', [c.at]) },
+      c.style === 'spoke'
+        ? { to: c.hub, data: hub.encode('getAssetLiquidity', [c.assetId]) }
+        : { to: c.asset, data: encode('balanceOf', [c.at]) },
     ]),
   );
   cases.forEach((c, i) => {
     const value = c.kind === 'vault' ? num(more[i * 2]) : c.balance;
     const cash = c.kind === 'market' ? num(more[i * 2 + 1]) : undefined;
-    const { kind, at: token, asset, balance, pool, forced } = c;
+    const { kind, at: token, asset, balance, pool, forced, style, part } = c;
     c.p = {
       kind,
       token,
@@ -179,6 +197,8 @@ async function refresh(cases) {
       value,
       pool,
       cash,
+      style,
+      part,
       forced: Boolean(forced),
       unit: c.unit,
       price: c.price,
@@ -204,6 +224,10 @@ const every = [
     asset: t.asset,
     pool: t.pool,
     kind: t.kind,
+    style: t.style,
+    part: t.part,
+    hub: t.hub,
+    assetId: t.assetId,
     forced: t.forced,
     price: t.price,
     unit: { decimals: t.decimals, symbol: t.symbol },

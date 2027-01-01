@@ -28,7 +28,7 @@ export function snapshot(rows) {
       r.verdict === 'open'
         ? 1
         : Number(((r.forced ? r.forced.receive + r.forced.cost : r.receive) * 10000n) / p.value) / 10000;
-    seen[`${p.chain}${p.token}`] = { name: p.title, unit: p.unit.symbol, share: Math.min(1, out) };
+    seen[`${p.chain}${p.token}${p.part ?? ''}`] = { name: p.title, unit: p.unit.symbol, share: Math.min(1, out) };
   }
   return seen;
 }

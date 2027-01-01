@@ -12,6 +12,7 @@ import {
 } from 'viem';
 import { abi } from '../src/engine/abi.ts';
 import { MULTICALL } from '../src/engine/chains.ts';
+import { NOBODY, place } from '../src/engine/pretend.ts';
 import { MORPHO, second } from '../src/engine/second.ts';
 
 const MARK = keccak256(toBytes('akhet.probe.v1'));
@@ -44,7 +45,9 @@ export function token({ symbol = 'USDC', decimals = 6, balances = {}, ...more } 
   };
 }
 
+/** Balances are in the first place, and the pretend depositor's are only there for the call that pretends them. */
 export function chain(contracts, { index = [], block = 1000, prices = {}, code = '0x' } = {}) {
+  let pretended = {};
   const run = ({ to, data, from, origin = from, probed = false, gasPrice }) => {
     const c = contracts[to.toLowerCase()];
     const special = c?.raw?.(data, from);
@@ -62,6 +65,8 @@ export function chain(contracts, { index = [], block = 1000, prices = {}, code =
       return encodeFunctionResult({ abi, functionName, result: results });
     }
     if (!c) return '0x';
+    const held = pretended[to.toLowerCase()]?.stateDiff?.[place(0)];
+    if (held && functionName === 'balanceOf' && args[0].toLowerCase() === NOBODY) return held;
     if (!c[functionName]) revert();
     const result = c[functionName](...args, from, { origin, gasPrice, plain: !probed && code === '0x', probed });
     return typeof result === 'string' && result.startsWith('raw:')
@@ -106,6 +111,7 @@ export function chain(contracts, { index = [], block = 1000, prices = {}, code =
       calls.push({ url, ...r });
       if (r.method === 'eth_blockNumber') return { id: r.id, result: `0x${(block + 2).toString(16)}` };
       if (r.method === 'eth_getCode') return { id: r.id, result: r.params[0].toLowerCase() === OWNER ? code : '0x' };
+      pretended = r.params[2] ?? {};
       try {
         return {
           id: r.id,

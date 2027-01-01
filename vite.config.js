@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  build: { rolldownOptions: { input: ['index.html', 'fluid/index.html'] } },
   test: {
     include: ['test/*.test.js'],
     testTimeout: 30_000, // the probe's tests burn a lot of gas on purpose, and GitHub's machines can be slow

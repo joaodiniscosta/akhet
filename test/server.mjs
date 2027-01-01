@@ -69,6 +69,8 @@ const vault = (name, held, liquid, refuse = 'insufficient liquidity', asset = us
   name: () => name,
   asset: () => asset,
   convertToAssets: (s) => s / price,
+  convertToShares: (a) => a * price,
+  totalAssets: () => (asset === usdc ? 4000000_000000n : 1200n * E18),
   redeem: (s) => {
     if (s / price > liquid) revert(refuse);
     return s / price;

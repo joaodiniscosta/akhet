@@ -1,0 +1,1414 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ninety days of trying to leave a vault | Akhet</title>
+    <meta
+      name="description"
+      content="For almost five days in December 2026, Fluid’s $29.5 million USD vault couldn’t pay out $1,000. I simulated leaving it on each of 91 days."
+    />
+    <meta name="theme-color" content="#000000" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="/akhet.svg" type="image/svg+xml" />
+    <link rel="canonical" href="https://joaodiniscosta.github.io/akhet/fluid/" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <meta property="og:title" content="Ninety days of trying to leave a vault" />
+    <meta
+      property="og:description"
+      content="For almost five days in December 2026, Fluid’s $29.5 million USD vault couldn’t pay out $1,000."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://joaodiniscosta.github.io/akhet/fluid/" />
+    <meta property="og:image" content="https://joaodiniscosta.github.io/akhet/share.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="../">
+        <svg viewBox="0 0 32 20" width="38" height="24" aria-hidden="true">
+          <path d="M7 10a9 9 0 0 1 18 0Z" fill="currentColor" />
+          <path d="M0 10.5H32M8 11a8 8 0 0 0 16 0" stroke="currentColor" stroke-width="1.7" fill="none" />
+        </svg>
+        Akhet
+      </a>
+      <nav aria-label="Pages">
+        <a href="../#">Check</a>
+        <a href="../#history">History</a>
+        <a href="../#about">About</a>
+        <a href="../#method">Method</a>
+      </nav>
+    </header>
+    <main>
+      <article class="page story">
+        <h1>For almost five days, a $29.5 million vault couldn’t pay out $1,000</h1>
+        <p class="small">
+          By <a href="https://joaodiniscosta.github.io/portfolio/">João Dinis Costa</a>, 1 January 2027
+        </p>
+        <p>
+          On 8 December 2026,
+          <a href="https://thedefiant.io/news/defi/fluid-s-usdc-lite-vault-runs-short-of-withdrawal-funds"
+            >The Defiant reported</a
+          >
+          that Fluid’s USD vault had 0.47 USDC ready for withdrawals. I wanted to know when that began, so I asked old
+          blocks: if somebody had tried to leave this vault, how much would have come out?
+        </p>
+        <p>
+          The exit had closed on 5 December, three days before that report. It had also closed on 30 October, for most
+          of a day, and I couldn’t find anybody who wrote about it.
+        </p>
+
+        <h2>The most that could leave, day by day</h2>
+        <p class="key">
+          <span><i class="swatch"></i>Could leave at once</span>
+          <span><i class="swatch is-not"></i>Couldn’t</span>
+        </p>
+        <!-- chart -->
+        <div class="marks" aria-hidden="true">
+          <span style="left: 31.3%">30 Oct</span>
+          <span style="left: 50%">16 Nov</span>
+          <span style="left: 74.2%">6 to 10 Dec</span>
+        </div>
+        <div
+          class="over-time"
+          role="img"
+          aria-label="How much could leave at noon of each of 91 days. Most days between $4 million and $15 million, $487,841 on 30 October, $44,713 on 16 November, and under $1,000 from 6 to 10 December."
+        >
+          <i title="2 Oct: $14.5M of $43.7M" style="--up: 76.8%; --down: 76.8%"></i>
+          <i title="3 Oct: $13.8M of $43.0M" style="--up: 73.1%; --down: 76.8%"></i>
+          <i title="4 Oct: $14.2M of $43.3M" style="--up: 74.8%; --down: 76.8%"></i>
+          <i title="5 Oct: $14.3M of $43.5M" style="--up: 75.3%; --down: 76.8%"></i>
+          <i title="6 Oct: $15.0M of $44.2M" style="--up: 79.3%; --down: 76.8%"></i>
+          <i title="7 Oct: $14.6M of $43.8M" style="--up: 77%; --down: 76.8%"></i>
+          <i title="8 Oct: $13.7M of $42.8M" style="--up: 72.2%; --down: 76.7%"></i>
+          <i title="9 Oct: $11.8M of $43.8M" style="--up: 62.6%; --down: 84.2%"></i>
+          <i title="10 Oct: $14.1M of $43.9M" style="--up: 74.7%; --down: 78.2%"></i>
+          <i title="11 Oct: $6.33M of $43.8M" style="--up: 33.3%; --down: 98.6%"></i>
+          <i title="12 Oct: $10.3M of $43.9M" style="--up: 54.3%; --down: 88.4%"></i>
+          <i title="13 Oct: $14.1M of $43.3M" style="--up: 74.4%; --down: 76.7%"></i>
+          <i title="14 Oct: $13.6M of $42.8M" style="--up: 72%; --down: 76.8%"></i>
+          <i title="15 Oct: $10.4M of $42.8M" style="--up: 55.1%; --down: 85.2%"></i>
+          <i title="16 Oct: $9.22M of $42.2M" style="--up: 48.6%; --down: 87%"></i>
+          <i title="17 Oct: $11.7M of $40.8M" style="--up: 61.6%; --down: 76.8%"></i>
+          <i title="18 Oct: $11.7M of $40.8M" style="--up: 61.6%; --down: 76.8%"></i>
+          <i title="19 Oct: $12.6M of $41.8M" style="--up: 66.7%; --down: 76.8%"></i>
+          <i title="20 Oct: $12.6M of $41.8M" style="--up: 66.5%; --down: 76.9%"></i>
+          <i title="21 Oct: $12.4M of $41.6M" style="--up: 65.6%; --down: 76.9%"></i>
+          <i title="22 Oct: $12.7M of $42.0M" style="--up: 67.3%; --down: 76.9%"></i>
+          <i title="23 Oct: $11.7M of $41.9M" style="--up: 61.8%; --down: 79.6%"></i>
+          <i title="24 Oct: $12.8M of $42.0M" style="--up: 67.4%; --down: 76.9%"></i>
+          <i title="25 Oct: $12.2M of $41.4M" style="--up: 64.4%; --down: 76.9%"></i>
+          <i title="26 Oct: $12.3M of $41.6M" style="--up: 65.2%; --down: 76.9%"></i>
+          <i title="27 Oct: $12.3M of $41.6M" style="--up: 65%; --down: 77%"></i>
+          <i title="28 Oct: $12.3M of $41.6M" style="--up: 65%; --down: 77%"></i>
+          <i title="29 Oct: $12.3M of $41.5M" style="--up: 64.9%; --down: 77%"></i>
+          <i title="30 Oct: $487,841 of $37.3M" style="--up: 2.6%; --down: 97.1%"></i>
+          <i title="31 Oct: $6.63M of $35.8M" style="--up: 34.9%; --down: 77%"></i>
+          <i title="1 Nov: $8.18M of $37.4M" style="--up: 43.1%; --down: 77%"></i>
+          <i title="2 Nov: $8.87M of $38.1M" style="--up: 46.7%; --down: 77.1%"></i>
+          <i title="3 Nov: $8.76M of $38.0M" style="--up: 46.1%; --down: 77.1%"></i>
+          <i title="4 Nov: $9.46M of $38.7M" style="--up: 49.8%; --down: 77.1%"></i>
+          <i title="5 Nov: $9.94M of $39.2M" style="--up: 52.3%; --down: 77.1%"></i>
+          <i title="6 Nov: $10.8M of $40.1M" style="--up: 57%; --down: 77.1%"></i>
+          <i title="7 Nov: $10.9M of $40.2M" style="--up: 57.7%; --down: 77.1%"></i>
+          <i title="8 Nov: $11.3M of $40.6M" style="--up: 59.8%; --down: 77.2%"></i>
+          <i title="9 Nov: $11.3M of $40.6M" style="--up: 59.6%; --down: 77.2%"></i>
+          <i title="10 Nov: $11.3M of $40.7M" style="--up: 59.9%; --down: 77.2%"></i>
+          <i title="11 Nov: $11.1M of $40.5M" style="--up: 58.9%; --down: 77.2%"></i>
+          <i title="12 Nov: $11.1M of $40.4M" style="--up: 58.5%; --down: 77.2%"></i>
+          <i title="13 Nov: $10.7M of $40.1M" style="--up: 56.7%; --down: 77.2%"></i>
+          <i title="14 Nov: $10.3M of $39.7M" style="--up: 54.5%; --down: 77.3%"></i>
+          <i title="15 Nov: $10.0M of $39.4M" style="--up: 52.9%; --down: 77.3%"></i>
+          <i title="16 Nov: $44,713 of $37.3M" style="--up: 0.2%; --down: 98.1%"></i>
+          <i title="17 Nov: $6.92M of $37.8M" style="--up: 36.4%; --down: 81.4%"></i>
+          <i title="18 Nov: $5.84M of $37.7M" style="--up: 30.7%; --down: 84.1%"></i>
+          <i title="19 Nov: $6.15M of $37.2M" style="--up: 32.4%; --down: 81.8%"></i>
+          <i title="20 Nov: $6.96M of $36.9M" style="--up: 36.7%; --down: 79%"></i>
+          <i title="21 Nov: $4.08M of $36.3M" style="--up: 21.5%; --down: 84.8%"></i>
+          <i title="22 Nov: $6.25M of $35.9M" style="--up: 32.9%; --down: 78.3%"></i>
+          <i title="23 Nov: $7.09M of $36.5M" style="--up: 37.4%; --down: 77.4%"></i>
+          <i title="24 Nov: $10.6M of $40.0M" style="--up: 56%; --down: 77.4%"></i>
+          <i title="25 Nov: $10.9M of $40.3M" style="--up: 57.6%; --down: 77.4%"></i>
+          <i title="26 Nov: $11.4M of $40.8M" style="--up: 60.2%; --down: 77.4%"></i>
+          <i title="27 Nov: $11.5M of $40.9M" style="--up: 60.7%; --down: 77.5%"></i>
+          <i title="28 Nov: $11.9M of $41.3M" style="--up: 62.9%; --down: 77.5%"></i>
+          <i title="29 Nov: $12.1M of $41.6M" style="--up: 64.1%; --down: 77.5%"></i>
+          <i title="30 Nov: $11.4M of $40.8M" style="--up: 60.2%; --down: 77.5%"></i>
+          <i title="1 Dec: $10.6M of $40.1M" style="--up: 56.3%; --down: 77.5%"></i>
+          <i title="2 Dec: $10.8M of $40.3M" style="--up: 57.1%; --down: 77.5%"></i>
+          <i title="3 Dec: $10.7M of $40.2M" style="--up: 56.7%; --down: 77.6%"></i>
+          <i title="4 Dec: $10.0M of $39.5M" style="--up: 53%; --down: 77.6%"></i>
+          <i title="5 Dec: $6.26M of $35.7M" style="--up: 33%; --down: 77.6%"></i>
+          <i title="6 Dec: $0.09 of $29.4M" style="--up: 0%; --down: 77.6%"></i>
+          <i title="7 Dec: $4.99 of $29.4M" style="--up: 0%; --down: 77.6%"></i>
+          <i title="8 Dec: $67.24 of $29.5M" style="--up: 0%; --down: 77.6%"></i>
+          <i title="9 Dec: $0.45 of $29.5M" style="--up: 0%; --down: 77.7%"></i>
+          <i title="10 Dec: $40.09 of $29.5M" style="--up: 0%; --down: 77.7%"></i>
+          <i title="11 Dec: $6.76M of $31.2M" style="--up: 35.6%; --down: 64.4%"></i>
+          <i title="12 Dec: $7.11M of $31.5M" style="--up: 37.4%; --down: 64.4%"></i>
+          <i title="13 Dec: $7.57M of $32.0M" style="--up: 39.9%; --down: 64.5%"></i>
+          <i title="14 Dec: $8.67M of $33.1M" style="--up: 45.7%; --down: 64.5%"></i>
+          <i title="15 Dec: $8.50M of $33.0M" style="--up: 44.7%; --down: 64.5%"></i>
+          <i title="16 Dec: $9.30M of $33.8M" style="--up: 49%; --down: 64.5%"></i>
+          <i title="17 Dec: $9.81M of $34.3M" style="--up: 51.6%; --down: 64.5%"></i>
+          <i title="18 Dec: $9.63M of $34.1M" style="--up: 50.7%; --down: 64.5%"></i>
+          <i title="19 Dec: $9.73M of $34.2M" style="--up: 51.2%; --down: 64.6%"></i>
+          <i title="20 Dec: $10.1M of $34.6M" style="--up: 53.2%; --down: 64.6%"></i>
+          <i title="21 Dec: $10.9M of $35.5M" style="--up: 57.7%; --down: 64.6%"></i>
+          <i title="22 Dec: $11.2M of $35.7M" style="--up: 59%; --down: 64.6%"></i>
+          <i title="23 Dec: $11.4M of $36.0M" style="--up: 60.5%; --down: 64.6%"></i>
+          <i title="24 Dec: $9.86M of $34.4M" style="--up: 51.9%; --down: 64.7%"></i>
+          <i title="25 Dec: $9.98M of $34.5M" style="--up: 52.5%; --down: 64.7%"></i>
+          <i title="26 Dec: $9.96M of $34.5M" style="--up: 52.5%; --down: 64.7%"></i>
+          <i title="27 Dec: $9.96M of $34.5M" style="--up: 52.5%; --down: 64.7%"></i>
+          <i title="28 Dec: $9.13M of $33.7M" style="--up: 48.1%; --down: 64.7%"></i>
+          <i title="29 Dec: $9.71M of $34.3M" style="--up: 51.1%; --down: 64.7%"></i>
+          <i title="30 Dec: $9.75M of $34.3M" style="--up: 51.3%; --down: 64.8%"></i>
+          <i title="31 Dec: $9.24M of $34.6M" style="--up: 48.6%; --down: 66.7%"></i>
+        </div>
+        <div class="marks" aria-hidden="true">
+          <span style="left: 0%">2 Oct</span>
+          <span style="left: 33.5%">1 Nov</span>
+          <span style="left: 66.5%">1 Dec</span>
+          <span style="left: 100%">31 Dec</span>
+        </div>
+        <!-- /chart -->
+        <p class="small">
+          Each column is the whole vault at noon UTC, from $29.5 million to $44.3 million. What’s above the line could
+          leave in one withdrawal. The scale below the line is half as tall.
+        </p>
+
+        <h2>How it closed, and how it opened</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">UTC</th>
+              <th scope="col" class="n">Deposited</th>
+              <th scope="col" class="n">Could leave</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">5 Dec, 12:00</th>
+              <td class="n">$35.7M</td>
+              <td class="n">$6.26M</td>
+            </tr>
+            <tr>
+              <th scope="row">5 Dec, 16:00</th>
+              <td class="n">$32.4M</td>
+              <td class="n">$2.96M</td>
+            </tr>
+            <tr>
+              <th scope="row">5 Dec, 16:15</th>
+              <td class="n">$29.4M</td>
+              <td class="n">Under $0.01</td>
+            </tr>
+            <tr>
+              <th scope="row">10 Dec, 14:45</th>
+              <td class="n">$29.5M</td>
+              <td class="n">$40.09</td>
+            </tr>
+            <tr>
+              <th scope="row">10 Dec, 15:00</th>
+              <td class="n">$29.5M</td>
+              <td class="n">$5.04M</td>
+            </tr>
+            <tr>
+              <th scope="row">10 Dec, 16:00</th>
+              <td class="n">$32.1M</td>
+              <td class="n">$7.66M</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          In fifteen minutes, the last $2.96 million left, and everybody else had to wait. I measured the closed exit 38
+          times. The most that would have come out was $999.98. In 16 of those, it was less than a dollar.
+        </p>
+        <p>All that time, the vault still said it held $29.5 million. A balance doesn’t change when an exit closes.</p>
+
+        <h2>It had happened before</h2>
+        <p>
+          At 22:00 on 29 October, $6.08 million could leave. Two hours later it was $3,879, and by 16:00 on 30 October,
+          $4.06. At 18:00 there were $3.57 million again. In six of the nine measurements in between, $10,000 couldn’t
+          leave.
+        </p>
+        <p>
+          On 16 November it came close. At 14:00 only $13,583 could leave, out of $37.3 million. The next morning it was
+          over $7 million.
+        </p>
+        <p>
+          Both times the vault held more than $36 million, and both times it looked as it always did. Anybody who had
+          tried the exit on one of those days would have known that it could close, weeks before the news.
+        </p>
+
+        <h2>Why it happens</h2>
+        <p>
+          The vault puts idle USDC in Fluid’s lending market and the rest in leveraged positions in other stablecoins,
+          <a href="https://lite.guides.instadapp.io/getting-started/fluid-lite-usd-vault">as its guide explains</a>.
+          Only the first part can pay somebody who leaves. To free the rest, loans have to be repaid first. Fluid’s
+          founder said so on 8 December, and that it would take days or weeks, depending on demand.
+        </p>
+        <p>
+          It took less than two days.
+          <a href="https://thedefiant.io/news/defi/fluid-s-usdc-lite-vault-replenishes-withdrawal-funds"
+            >About 5 million USDC arrived</a
+          >
+          just before 15:00 on 10 December, and another deposit of almost 3 million an hour later. Both are in the
+          table. The exit has worked in every measurement since.
+        </p>
+
+        <h2>What this doesn’t say</h2>
+        <ul>
+          <li>
+            It doesn’t say that money was lost, or that the vault held less than it claimed. I measured the exit, not
+            what was behind it.
+          </li>
+          <li>
+            It says what would have happened to one withdrawal at one block. During those days small withdrawals did go
+            through:
+            <a
+              href="https://cryptoslate.com/fluids-29-6-million-usdc-vault-had-just-one-cent-available-for-instant-withdrawals/"
+              >CryptoSlate counted five</a
+            >
+            on 9 December, worth 658 USDC together, next to deposits worth about the same.
+          </li>
+          <li>
+            Most days have one measurement, at noon, so other short closures could be missing. Noon on 30 October would
+            have missed that one.
+          </li>
+          <li>It isn’t a prediction. The exit could stay open for a year, or close tomorrow.</li>
+        </ul>
+
+        <h2>How I measured it</h2>
+        <p>
+          For one simulated call, a node is told that an address nobody uses owns shares of the vault, and that address
+          withdraws. The tokens that arrive are counted. Nothing is signed or sent, and no real depositor is looked at.
+          I tried everything the vault held, then $10,000, then $1, at 216 blocks, and a second node agreed on all but
+          one.
+        </p>
+        <p>
+          The press gives a way to check me. The Defiant saw 7,668,456 USDC available at 16:12 UTC on 10 December. At
+          16:15, my simulation took out 7,668,365.
+        </p>
+        <p>
+          <a href="https://github.com/joaodiniscosta/akhet/blob/main/fluid/measure.mjs">The script</a> and
+          <a href="https://github.com/joaodiniscosta/akhet/blob/main/fluid/exits.json">every measurement</a> are public.
+        </p>
+        <details>
+          <summary>See every measurement</summary>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">UTC</th>
+                <th scope="col" class="n">Deposited</th>
+                <th scope="col" class="n">Could leave</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- table -->
+              <tr>
+                <th scope="row">2 Oct, 12:00</th>
+                <td class="n">$43.7M</td>
+                <td class="n">$14.5M</td>
+              </tr>
+              <tr>
+                <th scope="row">3 Oct, 12:00</th>
+                <td class="n">$43.0M</td>
+                <td class="n">$13.8M</td>
+              </tr>
+              <tr>
+                <th scope="row">4 Oct, 12:00</th>
+                <td class="n">$43.3M</td>
+                <td class="n">$14.2M</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Oct, 12:00</th>
+                <td class="n">$43.5M</td>
+                <td class="n">$14.3M</td>
+              </tr>
+              <tr>
+                <th scope="row">6 Oct, 12:00</th>
+                <td class="n">$44.2M</td>
+                <td class="n">$15.0M</td>
+              </tr>
+              <tr>
+                <th scope="row">7 Oct, 12:00</th>
+                <td class="n">$43.8M</td>
+                <td class="n">$14.6M</td>
+              </tr>
+              <tr>
+                <th scope="row">8 Oct, 12:00</th>
+                <td class="n">$42.8M</td>
+                <td class="n">$13.7M</td>
+              </tr>
+              <tr>
+                <th scope="row">9 Oct, 12:00</th>
+                <td class="n">$43.8M</td>
+                <td class="n">$11.8M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Oct, 12:00</th>
+                <td class="n">$43.9M</td>
+                <td class="n">$14.1M</td>
+              </tr>
+              <tr>
+                <th scope="row">11 Oct, 12:00</th>
+                <td class="n">$43.8M</td>
+                <td class="n">$6.33M</td>
+              </tr>
+              <tr>
+                <th scope="row">12 Oct, 12:00</th>
+                <td class="n">$43.9M</td>
+                <td class="n">$10.3M</td>
+              </tr>
+              <tr>
+                <th scope="row">13 Oct, 12:00</th>
+                <td class="n">$43.3M</td>
+                <td class="n">$14.1M</td>
+              </tr>
+              <tr>
+                <th scope="row">14 Oct, 12:00</th>
+                <td class="n">$42.8M</td>
+                <td class="n">$13.6M</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Oct, 12:00</th>
+                <td class="n">$42.8M</td>
+                <td class="n">$10.4M</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Oct, 12:00</th>
+                <td class="n">$42.2M</td>
+                <td class="n">$9.22M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Oct, 12:00</th>
+                <td class="n">$40.8M</td>
+                <td class="n">$11.7M</td>
+              </tr>
+              <tr>
+                <th scope="row">18 Oct, 12:00</th>
+                <td class="n">$40.8M</td>
+                <td class="n">$11.7M</td>
+              </tr>
+              <tr>
+                <th scope="row">19 Oct, 12:00</th>
+                <td class="n">$41.8M</td>
+                <td class="n">$12.6M</td>
+              </tr>
+              <tr>
+                <th scope="row">20 Oct, 12:00</th>
+                <td class="n">$41.8M</td>
+                <td class="n">$12.6M</td>
+              </tr>
+              <tr>
+                <th scope="row">21 Oct, 12:00</th>
+                <td class="n">$41.6M</td>
+                <td class="n">$12.4M</td>
+              </tr>
+              <tr>
+                <th scope="row">22 Oct, 12:00</th>
+                <td class="n">$42.0M</td>
+                <td class="n">$12.7M</td>
+              </tr>
+              <tr>
+                <th scope="row">23 Oct, 12:00</th>
+                <td class="n">$41.9M</td>
+                <td class="n">$11.7M</td>
+              </tr>
+              <tr>
+                <th scope="row">24 Oct, 12:00</th>
+                <td class="n">$42.0M</td>
+                <td class="n">$12.8M</td>
+              </tr>
+              <tr>
+                <th scope="row">25 Oct, 12:00</th>
+                <td class="n">$41.4M</td>
+                <td class="n">$12.2M</td>
+              </tr>
+              <tr>
+                <th scope="row">26 Oct, 12:00</th>
+                <td class="n">$41.6M</td>
+                <td class="n">$12.3M</td>
+              </tr>
+              <tr>
+                <th scope="row">27 Oct, 12:00</th>
+                <td class="n">$41.6M</td>
+                <td class="n">$12.3M</td>
+              </tr>
+              <tr>
+                <th scope="row">28 Oct, 12:00</th>
+                <td class="n">$41.6M</td>
+                <td class="n">$12.3M</td>
+              </tr>
+              <tr>
+                <th scope="row">29 Oct, 12:00</th>
+                <td class="n">$41.5M</td>
+                <td class="n">$12.3M</td>
+              </tr>
+              <tr>
+                <th scope="row">29 Oct, 14:00</th>
+                <td class="n">$41.5M</td>
+                <td class="n">$9.70M</td>
+              </tr>
+              <tr>
+                <th scope="row">29 Oct, 16:00</th>
+                <td class="n">$41.4M</td>
+                <td class="n">$12.1M</td>
+              </tr>
+              <tr>
+                <th scope="row">29 Oct, 18:00</th>
+                <td class="n">$41.5M</td>
+                <td class="n">$12.2M</td>
+              </tr>
+              <tr>
+                <th scope="row">29 Oct, 20:00</th>
+                <td class="n">$41.5M</td>
+                <td class="n">$11.8M</td>
+              </tr>
+              <tr>
+                <th scope="row">29 Oct, 22:00</th>
+                <td class="n">$41.4M</td>
+                <td class="n">$6.08M</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 00:00</th>
+                <td class="n">$39.9M</td>
+                <td class="n">$3,879</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 02:00</th>
+                <td class="n">$39.8M</td>
+                <td class="n">$12.99</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 04:00</th>
+                <td class="n">$39.7M</td>
+                <td class="n">$94.61</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 06:00</th>
+                <td class="n">$39.5M</td>
+                <td class="n">$86.50</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 08:00</th>
+                <td class="n">$38.1M</td>
+                <td class="n">$15,256</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 10:00</th>
+                <td class="n">$37.4M</td>
+                <td class="n">$9,089</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 12:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$487,841</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 14:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$21,780</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 16:00</th>
+                <td class="n">$37.1M</td>
+                <td class="n">$4.06</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 18:00</th>
+                <td class="n">$36.6M</td>
+                <td class="n">$3.57M</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 20:00</th>
+                <td class="n">$36.6M</td>
+                <td class="n">$1.55M</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Oct, 22:00</th>
+                <td class="n">$36.6M</td>
+                <td class="n">$2.87M</td>
+              </tr>
+              <tr>
+                <th scope="row">31 Oct, 00:00</th>
+                <td class="n">$36.6M</td>
+                <td class="n">$4.56M</td>
+              </tr>
+              <tr>
+                <th scope="row">31 Oct, 02:00</th>
+                <td class="n">$36.0M</td>
+                <td class="n">$6.08M</td>
+              </tr>
+              <tr>
+                <th scope="row">31 Oct, 04:00</th>
+                <td class="n">$36.0M</td>
+                <td class="n">$5.71M</td>
+              </tr>
+              <tr>
+                <th scope="row">31 Oct, 06:00</th>
+                <td class="n">$35.9M</td>
+                <td class="n">$6.07M</td>
+              </tr>
+              <tr>
+                <th scope="row">31 Oct, 08:00</th>
+                <td class="n">$35.8M</td>
+                <td class="n">$6.63M</td>
+              </tr>
+              <tr>
+                <th scope="row">31 Oct, 10:00</th>
+                <td class="n">$35.8M</td>
+                <td class="n">$6.63M</td>
+              </tr>
+              <tr>
+                <th scope="row">31 Oct, 12:00</th>
+                <td class="n">$35.8M</td>
+                <td class="n">$6.63M</td>
+              </tr>
+              <tr>
+                <th scope="row">1 Nov, 12:00</th>
+                <td class="n">$37.4M</td>
+                <td class="n">$8.18M</td>
+              </tr>
+              <tr>
+                <th scope="row">2 Nov, 12:00</th>
+                <td class="n">$38.1M</td>
+                <td class="n">$8.87M</td>
+              </tr>
+              <tr>
+                <th scope="row">3 Nov, 12:00</th>
+                <td class="n">$38.0M</td>
+                <td class="n">$8.76M</td>
+              </tr>
+              <tr>
+                <th scope="row">4 Nov, 12:00</th>
+                <td class="n">$38.7M</td>
+                <td class="n">$9.46M</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Nov, 12:00</th>
+                <td class="n">$39.2M</td>
+                <td class="n">$9.94M</td>
+              </tr>
+              <tr>
+                <th scope="row">6 Nov, 12:00</th>
+                <td class="n">$40.1M</td>
+                <td class="n">$10.8M</td>
+              </tr>
+              <tr>
+                <th scope="row">7 Nov, 12:00</th>
+                <td class="n">$40.2M</td>
+                <td class="n">$10.9M</td>
+              </tr>
+              <tr>
+                <th scope="row">8 Nov, 12:00</th>
+                <td class="n">$40.6M</td>
+                <td class="n">$11.3M</td>
+              </tr>
+              <tr>
+                <th scope="row">9 Nov, 12:00</th>
+                <td class="n">$40.6M</td>
+                <td class="n">$11.3M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Nov, 12:00</th>
+                <td class="n">$40.7M</td>
+                <td class="n">$11.3M</td>
+              </tr>
+              <tr>
+                <th scope="row">11 Nov, 12:00</th>
+                <td class="n">$40.5M</td>
+                <td class="n">$11.1M</td>
+              </tr>
+              <tr>
+                <th scope="row">12 Nov, 12:00</th>
+                <td class="n">$40.4M</td>
+                <td class="n">$11.1M</td>
+              </tr>
+              <tr>
+                <th scope="row">13 Nov, 12:00</th>
+                <td class="n">$40.1M</td>
+                <td class="n">$10.7M</td>
+              </tr>
+              <tr>
+                <th scope="row">14 Nov, 12:00</th>
+                <td class="n">$39.7M</td>
+                <td class="n">$10.3M</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Nov, 12:00</th>
+                <td class="n">$39.4M</td>
+                <td class="n">$10.0M</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Nov, 14:00</th>
+                <td class="n">$39.4M</td>
+                <td class="n">$10.0M</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Nov, 16:00</th>
+                <td class="n">$38.7M</td>
+                <td class="n">$9.41M</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Nov, 18:00</th>
+                <td class="n">$38.8M</td>
+                <td class="n">$9.02M</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Nov, 20:00</th>
+                <td class="n">$38.3M</td>
+                <td class="n">$272,614</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Nov, 22:00</th>
+                <td class="n">$38.2M</td>
+                <td class="n">$1.13M</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 00:00</th>
+                <td class="n">$38.2M</td>
+                <td class="n">$1.22M</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 02:00</th>
+                <td class="n">$38.2M</td>
+                <td class="n">$664,577</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 04:00</th>
+                <td class="n">$38.2M</td>
+                <td class="n">$42,732</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 06:00</th>
+                <td class="n">$37.6M</td>
+                <td class="n">$43,265</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 08:00</th>
+                <td class="n">$37.6M</td>
+                <td class="n">$426,522</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 10:00</th>
+                <td class="n">$37.6M</td>
+                <td class="n">$401,500</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 12:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$44,713</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 14:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$13,583</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 16:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$863,643</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 18:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$1.27M</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 20:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$2.60M</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Nov, 22:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$4.07M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Nov, 00:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$3.75M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Nov, 02:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$4.85M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Nov, 04:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$7.10M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Nov, 06:00</th>
+                <td class="n">$37.3M</td>
+                <td class="n">$7.87M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Nov, 08:00</th>
+                <td class="n">$37.8M</td>
+                <td class="n">$8.46M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Nov, 10:00</th>
+                <td class="n">$37.8M</td>
+                <td class="n">$8.46M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Nov, 12:00</th>
+                <td class="n">$37.8M</td>
+                <td class="n">$6.92M</td>
+              </tr>
+              <tr>
+                <th scope="row">18 Nov, 12:00</th>
+                <td class="n">$37.7M</td>
+                <td class="n">$5.84M</td>
+              </tr>
+              <tr>
+                <th scope="row">19 Nov, 12:00</th>
+                <td class="n">$37.2M</td>
+                <td class="n">$6.15M</td>
+              </tr>
+              <tr>
+                <th scope="row">20 Nov, 12:00</th>
+                <td class="n">$36.9M</td>
+                <td class="n">$6.96M</td>
+              </tr>
+              <tr>
+                <th scope="row">21 Nov, 12:00</th>
+                <td class="n">$36.3M</td>
+                <td class="n">$4.08M</td>
+              </tr>
+              <tr>
+                <th scope="row">22 Nov, 12:00</th>
+                <td class="n">$35.9M</td>
+                <td class="n">$6.25M</td>
+              </tr>
+              <tr>
+                <th scope="row">23 Nov, 12:00</th>
+                <td class="n">$36.5M</td>
+                <td class="n">$7.09M</td>
+              </tr>
+              <tr>
+                <th scope="row">24 Nov, 12:00</th>
+                <td class="n">$40.0M</td>
+                <td class="n">$10.6M</td>
+              </tr>
+              <tr>
+                <th scope="row">25 Nov, 12:00</th>
+                <td class="n">$40.3M</td>
+                <td class="n">$10.9M</td>
+              </tr>
+              <tr>
+                <th scope="row">26 Nov, 12:00</th>
+                <td class="n">$40.8M</td>
+                <td class="n">$11.4M</td>
+              </tr>
+              <tr>
+                <th scope="row">27 Nov, 12:00</th>
+                <td class="n">$40.9M</td>
+                <td class="n">$11.5M</td>
+              </tr>
+              <tr>
+                <th scope="row">28 Nov, 12:00</th>
+                <td class="n">$41.3M</td>
+                <td class="n">$11.9M</td>
+              </tr>
+              <tr>
+                <th scope="row">29 Nov, 12:00</th>
+                <td class="n">$41.6M</td>
+                <td class="n">$12.1M</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Nov, 12:00</th>
+                <td class="n">$40.8M</td>
+                <td class="n">$11.4M</td>
+              </tr>
+              <tr>
+                <th scope="row">1 Dec, 12:00</th>
+                <td class="n">$40.1M</td>
+                <td class="n">$10.6M</td>
+              </tr>
+              <tr>
+                <th scope="row">2 Dec, 12:00</th>
+                <td class="n">$40.3M</td>
+                <td class="n">$10.8M</td>
+              </tr>
+              <tr>
+                <th scope="row">3 Dec, 12:00</th>
+                <td class="n">$40.2M</td>
+                <td class="n">$10.7M</td>
+              </tr>
+              <tr>
+                <th scope="row">4 Dec, 00:00</th>
+                <td class="n">$38.6M</td>
+                <td class="n">$9.13M</td>
+              </tr>
+              <tr>
+                <th scope="row">4 Dec, 06:00</th>
+                <td class="n">$38.6M</td>
+                <td class="n">$9.12M</td>
+              </tr>
+              <tr>
+                <th scope="row">4 Dec, 12:00</th>
+                <td class="n">$39.5M</td>
+                <td class="n">$10.0M</td>
+              </tr>
+              <tr>
+                <th scope="row">4 Dec, 18:00</th>
+                <td class="n">$39.4M</td>
+                <td class="n">$9.95M</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 00:00</th>
+                <td class="n">$38.3M</td>
+                <td class="n">$8.87M</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 06:00</th>
+                <td class="n">$37.8M</td>
+                <td class="n">$8.40M</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 12:00</th>
+                <td class="n">$35.7M</td>
+                <td class="n">$6.26M</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 15:45</th>
+                <td class="n">$32.5M</td>
+                <td class="n">$3.01M</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 16:00</th>
+                <td class="n">$32.4M</td>
+                <td class="n">$2.96M</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 16:15</th>
+                <td class="n">$29.4M</td>
+                <td class="n">Under $0.01</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 16:30</th>
+                <td class="n">$29.4M</td>
+                <td class="n">Under $0.01</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 16:45</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$22.23</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 17:00</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$22.23</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 17:15</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$0.01</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 17:30</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$0.01</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 17:45</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$0.01</td>
+              </tr>
+              <tr>
+                <th scope="row">5 Dec, 18:00</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$0.01</td>
+              </tr>
+              <tr>
+                <th scope="row">6 Dec, 00:00</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$69.76</td>
+              </tr>
+              <tr>
+                <th scope="row">6 Dec, 06:00</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$999</td>
+              </tr>
+              <tr>
+                <th scope="row">6 Dec, 12:00</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$0.09</td>
+              </tr>
+              <tr>
+                <th scope="row">6 Dec, 18:00</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$0.01</td>
+              </tr>
+              <tr>
+                <th scope="row">7 Dec, 00:00</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$142</td>
+              </tr>
+              <tr>
+                <th scope="row">7 Dec, 06:00</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$5.78</td>
+              </tr>
+              <tr>
+                <th scope="row">7 Dec, 12:00</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$4.99</td>
+              </tr>
+              <tr>
+                <th scope="row">7 Dec, 18:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$0.49</td>
+              </tr>
+              <tr>
+                <th scope="row">8 Dec, 00:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$3.21</td>
+              </tr>
+              <tr>
+                <th scope="row">8 Dec, 06:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$0.43</td>
+              </tr>
+              <tr>
+                <th scope="row">8 Dec, 12:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$67.24</td>
+              </tr>
+              <tr>
+                <th scope="row">8 Dec, 18:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$0.03</td>
+              </tr>
+              <tr>
+                <th scope="row">9 Dec, 00:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$0.47</td>
+              </tr>
+              <tr>
+                <th scope="row">9 Dec, 06:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$0.45</td>
+              </tr>
+              <tr>
+                <th scope="row">9 Dec, 12:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$0.45</td>
+              </tr>
+              <tr>
+                <th scope="row">9 Dec, 18:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$0.03</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 00:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$0.01</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 06:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$4.51</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 12:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 12:15</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 12:30</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 12:45</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 13:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 13:15</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 13:30</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 13:45</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 14:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 14:15</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 14:30</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 14:45</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$40.09</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 15:00</th>
+                <td class="n">$29.5M</td>
+                <td class="n">$5.04M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 15:15</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$4.97M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 15:30</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$4.97M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 15:45</th>
+                <td class="n">$29.4M</td>
+                <td class="n">$4.92M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 16:00</th>
+                <td class="n">$32.1M</td>
+                <td class="n">$7.66M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 16:15</th>
+                <td class="n">$32.1M</td>
+                <td class="n">$7.66M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 16:30</th>
+                <td class="n">$32.1M</td>
+                <td class="n">$7.66M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 16:45</th>
+                <td class="n">$32.1M</td>
+                <td class="n">$7.66M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 17:00</th>
+                <td class="n">$32.1M</td>
+                <td class="n">$7.66M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 17:15</th>
+                <td class="n">$32.1M</td>
+                <td class="n">$7.63M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 17:30</th>
+                <td class="n">$32.0M</td>
+                <td class="n">$7.60M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 17:45</th>
+                <td class="n">$32.0M</td>
+                <td class="n">$7.60M</td>
+              </tr>
+              <tr>
+                <th scope="row">10 Dec, 18:00</th>
+                <td class="n">$32.0M</td>
+                <td class="n">$7.60M</td>
+              </tr>
+              <tr>
+                <th scope="row">11 Dec, 00:00</th>
+                <td class="n">$31.6M</td>
+                <td class="n">$7.16M</td>
+              </tr>
+              <tr>
+                <th scope="row">11 Dec, 06:00</th>
+                <td class="n">$30.6M</td>
+                <td class="n">$6.16M</td>
+              </tr>
+              <tr>
+                <th scope="row">11 Dec, 12:00</th>
+                <td class="n">$31.2M</td>
+                <td class="n">$6.76M</td>
+              </tr>
+              <tr>
+                <th scope="row">11 Dec, 18:00</th>
+                <td class="n">$31.2M</td>
+                <td class="n">$6.74M</td>
+              </tr>
+              <tr>
+                <th scope="row">12 Dec, 00:00</th>
+                <td class="n">$31.2M</td>
+                <td class="n">$6.76M</td>
+              </tr>
+              <tr>
+                <th scope="row">12 Dec, 06:00</th>
+                <td class="n">$31.5M</td>
+                <td class="n">$7.06M</td>
+              </tr>
+              <tr>
+                <th scope="row">12 Dec, 12:00</th>
+                <td class="n">$31.5M</td>
+                <td class="n">$7.11M</td>
+              </tr>
+              <tr>
+                <th scope="row">12 Dec, 18:00</th>
+                <td class="n">$31.6M</td>
+                <td class="n">$7.16M</td>
+              </tr>
+              <tr>
+                <th scope="row">13 Dec, 00:00</th>
+                <td class="n">$32.0M</td>
+                <td class="n">$7.55M</td>
+              </tr>
+              <tr>
+                <th scope="row">13 Dec, 06:00</th>
+                <td class="n">$32.0M</td>
+                <td class="n">$7.55M</td>
+              </tr>
+              <tr>
+                <th scope="row">13 Dec, 12:00</th>
+                <td class="n">$32.0M</td>
+                <td class="n">$7.57M</td>
+              </tr>
+              <tr>
+                <th scope="row">13 Dec, 18:00</th>
+                <td class="n">$32.4M</td>
+                <td class="n">$7.97M</td>
+              </tr>
+              <tr>
+                <th scope="row">14 Dec, 00:00</th>
+                <td class="n">$33.0M</td>
+                <td class="n">$8.52M</td>
+              </tr>
+              <tr>
+                <th scope="row">14 Dec, 06:00</th>
+                <td class="n">$33.0M</td>
+                <td class="n">$8.53M</td>
+              </tr>
+              <tr>
+                <th scope="row">14 Dec, 12:00</th>
+                <td class="n">$33.1M</td>
+                <td class="n">$8.67M</td>
+              </tr>
+              <tr>
+                <th scope="row">14 Dec, 18:00</th>
+                <td class="n">$33.1M</td>
+                <td class="n">$8.64M</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Dec, 00:00</th>
+                <td class="n">$33.0M</td>
+                <td class="n">$8.51M</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Dec, 06:00</th>
+                <td class="n">$33.0M</td>
+                <td class="n">$8.51M</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Dec, 12:00</th>
+                <td class="n">$33.0M</td>
+                <td class="n">$8.50M</td>
+              </tr>
+              <tr>
+                <th scope="row">15 Dec, 18:00</th>
+                <td class="n">$32.9M</td>
+                <td class="n">$8.48M</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Dec, 00:00</th>
+                <td class="n">$33.5M</td>
+                <td class="n">$9.03M</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Dec, 06:00</th>
+                <td class="n">$33.5M</td>
+                <td class="n">$9.03M</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Dec, 12:00</th>
+                <td class="n">$33.8M</td>
+                <td class="n">$9.30M</td>
+              </tr>
+              <tr>
+                <th scope="row">16 Dec, 18:00</th>
+                <td class="n">$33.6M</td>
+                <td class="n">$9.11M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Dec, 00:00</th>
+                <td class="n">$34.2M</td>
+                <td class="n">$9.76M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Dec, 06:00</th>
+                <td class="n">$34.2M</td>
+                <td class="n">$9.77M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Dec, 12:00</th>
+                <td class="n">$34.3M</td>
+                <td class="n">$9.81M</td>
+              </tr>
+              <tr>
+                <th scope="row">17 Dec, 18:00</th>
+                <td class="n">$34.1M</td>
+                <td class="n">$9.64M</td>
+              </tr>
+              <tr>
+                <th scope="row">18 Dec, 00:00</th>
+                <td class="n">$34.1M</td>
+                <td class="n">$9.64M</td>
+              </tr>
+              <tr>
+                <th scope="row">18 Dec, 06:00</th>
+                <td class="n">$34.1M</td>
+                <td class="n">$9.64M</td>
+              </tr>
+              <tr>
+                <th scope="row">18 Dec, 12:00</th>
+                <td class="n">$34.1M</td>
+                <td class="n">$9.63M</td>
+              </tr>
+              <tr>
+                <th scope="row">18 Dec, 18:00</th>
+                <td class="n">$34.5M</td>
+                <td class="n">$10.0M</td>
+              </tr>
+              <tr>
+                <th scope="row">19 Dec, 00:00</th>
+                <td class="n">$34.1M</td>
+                <td class="n">$9.61M</td>
+              </tr>
+              <tr>
+                <th scope="row">19 Dec, 06:00</th>
+                <td class="n">$34.2M</td>
+                <td class="n">$9.71M</td>
+              </tr>
+              <tr>
+                <th scope="row">19 Dec, 12:00</th>
+                <td class="n">$34.2M</td>
+                <td class="n">$9.73M</td>
+              </tr>
+              <tr>
+                <th scope="row">19 Dec, 18:00</th>
+                <td class="n">$34.2M</td>
+                <td class="n">$9.75M</td>
+              </tr>
+              <tr>
+                <th scope="row">20 Dec, 00:00</th>
+                <td class="n">$34.3M</td>
+                <td class="n">$9.79M</td>
+              </tr>
+              <tr>
+                <th scope="row">20 Dec, 12:00</th>
+                <td class="n">$34.6M</td>
+                <td class="n">$10.1M</td>
+              </tr>
+              <tr>
+                <th scope="row">21 Dec, 12:00</th>
+                <td class="n">$35.5M</td>
+                <td class="n">$10.9M</td>
+              </tr>
+              <tr>
+                <th scope="row">22 Dec, 12:00</th>
+                <td class="n">$35.7M</td>
+                <td class="n">$11.2M</td>
+              </tr>
+              <tr>
+                <th scope="row">23 Dec, 12:00</th>
+                <td class="n">$36.0M</td>
+                <td class="n">$11.4M</td>
+              </tr>
+              <tr>
+                <th scope="row">24 Dec, 12:00</th>
+                <td class="n">$34.4M</td>
+                <td class="n">$9.86M</td>
+              </tr>
+              <tr>
+                <th scope="row">25 Dec, 12:00</th>
+                <td class="n">$34.5M</td>
+                <td class="n">$9.98M</td>
+              </tr>
+              <tr>
+                <th scope="row">26 Dec, 12:00</th>
+                <td class="n">$34.5M</td>
+                <td class="n">$9.96M</td>
+              </tr>
+              <tr>
+                <th scope="row">27 Dec, 12:00</th>
+                <td class="n">$34.5M</td>
+                <td class="n">$9.96M</td>
+              </tr>
+              <tr>
+                <th scope="row">28 Dec, 12:00</th>
+                <td class="n">$33.7M</td>
+                <td class="n">$9.13M</td>
+              </tr>
+              <tr>
+                <th scope="row">29 Dec, 12:00</th>
+                <td class="n">$34.3M</td>
+                <td class="n">$9.71M</td>
+              </tr>
+              <tr>
+                <th scope="row">30 Dec, 12:00</th>
+                <td class="n">$34.3M</td>
+                <td class="n">$9.75M</td>
+              </tr>
+              <tr>
+                <th scope="row">31 Dec, 12:00</th>
+                <td class="n">$34.6M</td>
+                <td class="n">$9.24M</td>
+              </tr>
+              <!-- /table -->
+            </tbody>
+          </table>
+        </details>
+
+        <h2>Before you deposit, try to leave</h2>
+        <p>
+          Yield is on every vault’s page. How much could leave today seldom is.
+          <a href="../#ethereum-0x273da948aca9261043fbdb2a857bc255ecc29012">Try this vault with your own amount</a>, or
+          paste any other. I built Akhet, it’s free and its code is open. This isn’t financial advice.
+        </p>
+      </article>
+    </main>
+    <footer>
+      <p>
+        Built by <a href="https://joaodiniscosta.github.io/portfolio/">João Dinis Costa</a>.
+        <a href="https://github.com/joaodiniscosta/akhet">Source code</a>
+      </p>
+      <p>Not financial advice.</p>
+    </footer>
+  </body>
+</html>

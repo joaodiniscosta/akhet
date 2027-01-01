@@ -25,6 +25,20 @@ test('Aave’s treasury is checked in under a minute', async ({ page }) => {
   expect(Number(count)).toBeGreaterThan(50);
 });
 
+test('a vault can be tested with an amount, from its own page', async ({ page }) => {
+  const sitemap = await (await page.request.get('./sitemap.xml')).text();
+  const [vault] = sitemap.match(/v\/ethereum-0x[0-9a-f]{40}\//g);
+  const html = await (await page.request.get(`./${vault}`)).text();
+  expect(html).toContain('<h1>Could you leave ');
+  await page.goto(`./${vault}`);
+  await expect(page.getByRole('heading', { name: /\$10,000 could(n’t)? leave now/ })).toBeVisible();
+});
+
+test('the article opens', async ({ page }) => {
+  await page.goto('./fluid/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('almost five days');
+});
+
 test('the public record opens', async ({ page }) => {
   await page.goto('./#history');
   await expect(page.getByRole('heading', { name: /\d+ of \d+ exits could pay out/ })).toBeVisible();

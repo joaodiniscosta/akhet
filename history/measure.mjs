@@ -1,8 +1,8 @@
 // One round of measurements: could a pretend depositor leave each vault and market with $10,000, $100,000, $1M and $10M?
-import { decodeFunctionResult, encodeFunctionData, parseAbi } from 'viem';
 import { CHAINS } from '../src/engine/chains.ts';
 import { decode, encode } from '../src/engine/abi.ts';
-import { inGroups, reservesOf, tidy } from '../src/engine/discover.ts';
+import { inGroups, listedBy, reservesOf, tidy } from '../src/engine/discover.ts';
+import { comet, spoke, spokeReserves } from '../src/engine/ledgers.ts';
 import { pricesOf } from '../src/engine/prices.ts';
 import { NOBODY, SIZES, ladder, slotOf } from '../src/engine/pretend.ts';
 import { createRpc } from '../src/engine/rpc.ts';
@@ -10,9 +10,10 @@ import { secondExit } from '../src/engine/second.ts';
 
 export const LEAST = 1_000_000; // smaller vaults say more about one depositor than about the vault
 export const KEEP = 100_000; // but one that's already in the record stays, because a run on it is when it matters
-const SLOTS = { v2: [12], v1: [0], market: [52] };
-const total = parseAbi(['function totalAssets() view returns (uint256)']);
-export const id = (chain, at) => `${chain.slug}:${at.toLowerCase()}`;
+const SLOTS = { v2: [12], v1: [0], market: [52], vault: [0], comet: [5, 6], spoke: [6] };
+const STYLES = { market: 'aave', comet: 'compound', spoke: 'spoke' };
+/** What names an exit in the record. A spoke has many reserves, so those need their number too. */
+export const id = (chain, { at, part }) => `${chain.slug}:${at.toLowerCase()}${part === undefined ? '' : `-${part}`}`;
 
 /** The vaults Morpho lists. If its API is down, the caller keeps the list it had. */
 export async function listed() {
@@ -57,6 +58,60 @@ export async function markets(chain, rpc, block) {
   }));
 }
 
+/** Fluid's lending vaults, the savings vaults on the list, Compound's markets, and what Aave's version 4 lends. */
+export async function others(chain, rpc, block) {
+  const [made, reserves] = await Promise.all([listedBy(rpc, chain, block), spokeReserves(rpc, chain, block)]);
+  // Aave's own vaults take their cash from the same hubs as the spokes, and hold little.
+  const vaults = new Map([...made, ...Object.entries(chain.vaults).filter(([, maker]) => maker !== 'Aave')]);
+  const comets = Object.keys(chain.comets);
+  const supplied = await inGroups(
+    rpc,
+    reserves.map((r) => ({ to: r.spoke, data: spoke.encode('getReserveSuppliedAssets', [BigInt(r.part)]) })),
+    block,
+  );
+  // Several spokes share the cash of one hub. The one with the most deposits stands for all of them.
+  const largest = new Map();
+  reserves.forEach((r, i) => {
+    const all = spoke.decode('getReserveSuppliedAssets', supplied[i]) ?? 0n;
+    const key = `${r.hub}${r.assetId}`;
+    if (all > (largest.get(key)?.all ?? 0n)) largest.set(key, { ...r, all });
+  });
+  const found = [
+    ...[...vaults].map(([at, maker]) => ({ at, type: 'vault', venue: maker })),
+    ...comets.map((at) => ({ at, type: 'comet', venue: 'Compound' })),
+    ...[...largest.values()].map((r) => ({
+      at: r.spoke,
+      type: 'spoke',
+      venue: chain.spokes[r.spoke],
+      part: r.part,
+      asset: r.asset,
+      hub: r.hub,
+      assetId: Number(r.assetId),
+    })),
+  ];
+  const named = await inGroups(
+    rpc,
+    found.flatMap((f) => [
+      { to: f.at, data: encode('name') },
+      { to: f.at, data: f.type === 'comet' ? comet.encode('baseToken') : encode('asset') },
+    ]),
+    block,
+  );
+  const assets = found.map((f, i) => f.asset ?? decode('asset', named[i * 2 + 1])?.toLowerCase());
+  const symbols = await inGroups(
+    rpc,
+    assets.map((to) => ({ to: to ?? NOBODY, data: encode('symbol') })),
+    block,
+  );
+  return found.flatMap((f, i) => {
+    if (!assets[i]) return [];
+    const name = f.type === 'vault' ? tidy(decode('name', named[i * 2])) : tidy(decode('symbol', symbols[i]), 24);
+    return [
+      { ...f, chain: chain.id, asset: assets[i], name: name || (f.type === 'vault' ? 'Unnamed vault' : 'token') },
+    ];
+  });
+}
+
 /** What each target holds in dollars at this block, with what the simulation needs to know about its asset. */
 async function sized(chain, rpc, targets, block, small) {
   const prices = await pricesOf(
@@ -72,7 +127,9 @@ async function sized(chain, rpc, targets, block, small) {
       {
         to: t.at,
         data:
-          t.type === 'market' ? encode('totalSupply') : encodeFunctionData({ abi: total, functionName: 'totalAssets' }),
+          t.type === 'spoke'
+            ? spoke.encode('getReserveSuppliedAssets', [BigInt(t.part)])
+            : encode(STYLES[t.type] ? 'totalSupply' : 'totalAssets'),
       },
     ]),
     block,
@@ -80,21 +137,12 @@ async function sized(chain, rpc, targets, block, small) {
   return targets.flatMap((t, i) => {
     const decimals = decode('decimals', answers[i * 2]);
     const price = prices.get(t.asset);
-    let held;
-    try {
-      held = decodeFunctionResult({
-        abi: t.type === 'market' ? parseAbi(['function totalSupply() view returns (uint256)']) : total,
-        functionName: t.type === 'market' ? 'totalSupply' : 'totalAssets',
-        data: answers[i * 2 + 1],
-      });
-    } catch {
-      return [];
-    }
-    if (decimals === undefined || !price) return [];
+    const held = decode('totalAssets', answers[i * 2 + 1]); // one number, whatever was asked
+    if (held === undefined || decimals === undefined || !price) return [];
     const all = (Number(held) / 10 ** decimals) * price;
-    if (t.kept && all < KEEP) small.push(id(chain, t.at));
+    if (t.kept && all < KEEP) small.push(id(chain, t));
     return all >= (t.kept ? KEEP : LEAST)
-      ? [{ ...t, kind: t.type === 'market' ? 'market' : 'vault', decimals, price, all }]
+      ? [{ ...t, kind: STYLES[t.type] ? 'market' : 'vault', style: STYLES[t.type], decimals, price, all }]
       : [];
   });
 }
@@ -109,7 +157,7 @@ const worked = (r) => r.status === 'ok' && r.received > 0n;
 export async function measure(chain, rpc, targets, block, slots, small = []) {
   const ready = await sized(chain, rpc, targets, block, small);
   for (const t of ready)
-    if (!slots.has(t.at)) slots.set(t.at, await slotOf(rpc, t.at, block, SLOTS[t.type]).catch(() => null));
+    if (!slots.has(t.at)) slots.set(t.at, await slotOf(rpc, t.at, block, SLOTS[t.type], t.part).catch(() => null));
   const rungs = await ladder(rpc, ready, slots, block);
   const waiting = new Map(ready.map((t) => [t, rungs.filter((r) => r.t === t)]).filter(([, mine]) => mine.length));
   const levels = new Map();
@@ -146,7 +194,7 @@ export async function measure(chain, rpc, targets, block, slots, small = []) {
         either += 1;
       }
     }
-    out.set(id(chain, t.at), { usual, either, of: mine.length, all: Math.round(t.all) });
+    out.set(id(chain, t), { usual, either, of: mine.length, all: Math.round(t.all) });
   }
   return out;
 }

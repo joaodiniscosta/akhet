@@ -62,11 +62,14 @@ export function reason(r, p) {
 // The contract writes this text, so anything that looks like a link is left out.
 const quote = (said) => (said && !/https?:|www\.|\.[a-z]{2,}/i.test(said) ? ` Its answer was “${said}”.` : '');
 
-export function because(p, r) {
+/** The reason in a sentence. `pretend` is for somebody who only asks what would happen, and holds nothing yet. */
+export function because(p, r, pretend = false) {
   if (r.verdict === 'waiting') return 'Simulating a full withdrawal.';
   if (r.verdict === 'unknown') {
     return (
       {
+        pretend:
+          'Akhet can only test this by pretending to hold it, and the contract keeps its balances in a way that leaves no room for that. An address that really holds it can still be checked.',
         disagree: 'Two nodes gave different answers for the same block, so neither is shown. Check again in a minute.',
         code: 'The contract answers a plain account differently from this simulation, so there’s no telling what you would get.',
         gas: 'The withdrawal takes more gas than one transaction can have, so it couldn’t be sent as it is.',
@@ -82,6 +85,7 @@ export function because(p, r) {
       : 'The full withdrawal works at this block.';
   }
   const thing = p.kind === 'vault' ? 'vault' : 'market';
+  if (pretend && r.refusal?.kind === 'gate') return 'The vault’s rules only let some addresses withdraw.';
   return {
     cash: `The ${thing} doesn’t hold enough free cash to pay you in full. More may appear as borrowers repay or others deposit.`,
     shortfall: `The ${thing}’s contract fails while gathering the cash to pay you.`,
@@ -110,10 +114,66 @@ export function byHand(p, owner, r) {
     : {
         contract: p.pool,
         fn: 'withdraw',
-        args: [
-          ['asset', p.asset],
-          ['amount', some ?? max],
-          ['to', owner],
-        ],
+        args: {
+          aave: [
+            ['asset', p.asset],
+            ['amount', some ?? max],
+            ['to', owner],
+          ],
+          // Cover earns nothing, and Compound takes only its exact amount.
+          compound: [
+            ['asset', p.asset],
+            ['amount', some ?? (p.part === undefined ? max : p.balance.toString())],
+          ],
+          spoke: [
+            ['reserveId', p.part],
+            ['amount', some ?? max],
+            ['onBehalfOf', owner],
+          ],
+        }[p.style ?? 'aave'],
       };
+}
+
+const long = (days) => (days < 1 ? 'under a day' : days < 1.5 ? 'a day' : `${Math.round(days)} days`);
+const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+
+/**
+ * What the record says to somebody who's stuck: how long this exit has been closed, and how long it took before.
+ * It's about the $100,000 exit, which is the one that the record follows.
+ */
+export function pastOf({ spells, measured }) {
+  if (!measured || !spells) return ''; // nobody has $100,000 in something that holds less
+  const now = spells.find((s) => !s.ended);
+  const before = spells.filter((s) => s.ended);
+  const lasted = before.map((s) => s.days).sort((a, b) => a - b);
+  const took =
+    before.length < 3
+      ? `for ${lasted.map(long).join(' and ')}`
+      : `for ${long(lasted[Math.floor((lasted.length - 1) / 2)])} in the middle case and ${long(lasted.at(-1))} at most`;
+  const history = before.length ? `closed ${times(before.length)} in ${measured} days, ${took}` : '';
+  if (!now)
+    return history
+      ? `The $100,000 exit ${history}. That says how it went, not how it will go.`
+      : `The $100,000 exit never closed in the ${measured} days on record. That says how it went, not how it will go.`;
+  const since = now.whole
+    ? `The $100,000 exit hasn’t worked in any of the ${measured} days on record.`
+    : `The $100,000 exit has been closed for ${long(now.days)}.`;
+  if (now.whole) return since;
+  return `${since} ${history ? `Before that it ${history}.` : `Before that it hadn’t closed in the ${measured} days on record.`} That says how it went, not when it opens next.`;
+}
+
+/** The headline for somebody who asks about an amount: `size` is what they asked about, and `out` what would arrive. */
+export const tried = (r, size, out) =>
+  ({
+    open: `${size} could leave now`,
+    partial: `Only ${out} of ${size} could leave now`,
+    shut: `${size} couldn’t leave now, and neither could less`,
+    unknown: `No answer for ${size}`,
+  })[r.verdict];
+
+/** An amount as people write it: 25000, $25,000, 25k or 1.5m. Null if it isn't one, or if it's out of reason. */
+export function sizeIn(text) {
+  const [, n, letter] = /^\$?\s*(\d[\d,]*(?:\.\d+)?)\s*([km]?)$/i.exec(text.trim()) ?? [];
+  const size = Number(n?.replaceAll(',', '')) * { '': 1, k: 1e3, m: 1e6 }[(letter ?? '').toLowerCase()];
+  return size >= 1 && size <= 1e10 ? size : null;
 }

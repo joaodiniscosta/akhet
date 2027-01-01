@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { CHAINS, exitKey } from './engine/index.ts';
+import { HOME } from './links.js';
 import Horizon from './Horizon.jsx';
 import Figures from './Figures.jsx';
 import Sun from './Sun.jsx';
@@ -71,7 +73,9 @@ export default function Board({ board, failed }) {
                 onMouseEnter={() => setActive(r.asset)}
                 onMouseLeave={() => setActive(null)}
               >
-                <th scope="row">{r.symbol}</th>
+                <th scope="row">
+                  <a href={`${HOME}#${exitKey({ chain: CHAINS[1].id, at: r.receipt })}`}>{r.symbol}</a>
+                </th>
                 <td className="n extra">{dollars(r.price)}</td>
                 <td className="n">{dollars(r.all)}</td>
                 <td className="n">{dollars(r.free)}</td>

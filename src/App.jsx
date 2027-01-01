@@ -1,15 +1,18 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { createPublicClient, defineChain, getAddress, http, isAddress } from 'viem';
+import { createPublicClient, defineChain, getAddress, http } from 'viem';
 import { About, Method } from './Pages.jsx';
 import History from './History.jsx';
 import { useRecord, vaultsIn } from './record.js';
 import { askToNotify, canNotify, changes, loadWatch, notify, saveWatch, snapshot } from './watch.js';
 import { short } from './format.js';
 import { agreed } from './resolve.js';
+import { readInput } from './ask.js';
+import { HOME, keepIn, wanted } from './links.js';
 import { useDawn } from './dawn.js';
 import Board from './Board.jsx';
+import Exit from './Exit.jsx';
 import Results from './Results.jsx';
-import { CHAINS, checkChain, marketBoard } from './engine/index.ts';
+import { CHAINS, checkChain, exitKey, findExits, marketBoard, readKey, receiptOf } from './engine/index.ts';
 
 const EXAMPLE = '0x464C71f6c2F760DdA6093dCB91C24c39e5d6e18c'; // Aave's own treasury: a public institution, not a person
 const ENS = defineChain({
@@ -22,11 +25,7 @@ const ENS = defineChain({
   },
 });
 
-async function resolve(text) {
-  const input = text.trim();
-  if (isAddress(input, { strict: false })) return getAddress(input.toLowerCase());
-  if (!/^[^\s/]+\.[a-z]+$/i.test(input))
-    throw new Error('That isn’t an address. Paste one that starts with 0x, or an ENS name such as name.eth.');
+async function resolve(input) {
   const { normalize } = await import('viem/ens');
   const found = await agreed(normalize(input), CHAINS[1].nodes, (node, name) =>
     createPublicClient({ chain: ENS, transport: http(node.url) })
@@ -64,13 +63,31 @@ const Mark = () => (
 
 const VIEWS = { history: 'History', about: 'About', method: 'Method' };
 const EVERY = 10 * 60 * 1000; // how often a watched address is checked again while the page is open
-const readHash = () => {
-  try {
-    return decodeURIComponent(window.location.hash.slice(1));
-  } catch {
-    return '';
+
+/**
+ * What the text is about: an address to check, and a promise of the vault or market that may be there instead.
+ * An address can be either, and only the networks know which.
+ */
+async function understand(text) {
+  const asked = readInput(text);
+  if (!asked)
+    throw new Error(
+      'That isn’t an address. Paste one that starts with 0x, a link to a vault, or an ENS name such as name.eth.',
+    );
+  if (asked.key) return { key: asked.key };
+  if (asked.owner) return { owner: getAddress(asked.owner.toLowerCase()), at: `address-${asked.owner}` };
+  if (asked.asset) {
+    const receipt = await receiptOf(asked.chain, asked.asset);
+    if (!receipt) throw new Error(`Aave’s main market on ${asked.chain.name} doesn’t have that asset.`);
+    return { key: exitKey({ chain: asked.chain.id, at: receipt }) };
   }
-};
+  const owner = getAddress((asked.address ?? (await resolve(asked.name))).toLowerCase());
+  const exit = findExits(owner).then(
+    (keys) => keys.find((key) => readKey(key).chain === asked.near) ?? keys[0],
+    () => null,
+  );
+  return { owner, at: owner, name: asked.name, exit };
+}
 
 /** Runs the check on every chain. Each reports as it goes, and one that fails doesn't stop the other. */
 const scan = (owner, { onChain, onPositions, onResult }) =>
@@ -93,15 +110,18 @@ const scan = (owner, { onChain, onPositions, onResult }) =>
     }),
   );
 
-const FRESH = { owner: null, chains: {}, positions: [], error: '' };
+const FRESH = { owner: null, exit: null, chains: {}, positions: [], error: '' };
 
 export default function App() {
   const [text, setText] = useState('');
   const [state, setState] = useState(FRESH);
   const [busy, setBusy] = useState(false);
   const live = useBoard();
-  useDawn(Boolean(live.board || live.failed || window.location.hash.length > 1));
+  useDawn(Boolean(live.board || live.failed || wanted()));
   const run = useRef(0);
+  const place = useRef(''); // what's shown, as the address bar names it
+  const current = useRef(null);
+  current.current = state.owner;
 
   const [watch, setWatch] = useState(loadWatch);
   const [news, setNews] = useState([]);
@@ -124,6 +144,16 @@ export default function App() {
     },
     [hold],
   );
+
+  /** Shows one vault or market. Whatever check was running stops counting. */
+  const openExit = useCallback((key) => {
+    run.current += 1;
+    keepIn(key);
+    place.current = key;
+    setBusy(false);
+    setNews([]);
+    setState({ ...FRESH, exit: key });
+  }, []);
 
   const check = useCallback(
     async (input) => {
@@ -150,10 +180,16 @@ export default function App() {
       setNews([]);
       setState((s) => ({ ...s, error: '' }));
       try {
-        const owner = await resolve(input);
+        const { key, owner, at, name, exit } = await understand(input);
         if (id !== run.current) return;
-        window.history.replaceState(null, '', `#${owner}`);
-        setState({ ...FRESH, owner, asked: input.trim() });
+        if (key) {
+          openExit(key);
+          return;
+        }
+        keepIn(at);
+        place.current = at;
+        setState({ ...FRESH, owner, asked: name ?? owner });
+        exit?.then((found) => found && id === run.current && openExit(found));
         await scan(owner, {
           onChain: (chain, info) =>
             mine((s) => ({ chains: { ...s.chains, [chain.id]: { ...s.chains[chain.id], ...info } } })),
@@ -178,7 +214,7 @@ export default function App() {
         if (id === run.current) setBusy(false);
       }
     },
-    [compare],
+    [compare, openExit],
   );
 
   // While the page is open, a watched address is checked again in the background and the page is updated in one go.
@@ -220,17 +256,16 @@ export default function App() {
     hold({ address: state.owner, asked: state.asked, at: Date.now(), seen: snapshot(state.positions) });
   };
 
-  // The part of the address after # is either a page or a deposit address, so both can be shared and Back works.
+  // The part of the address after # is a page, a deposit address or an exit, so all of them can be shared and Back works.
   const [view, setView] = useState('check');
-  const current = useRef(null);
-  current.current = state.owner;
   useEffect(() => {
     const go = () => {
-      const hash = readHash();
+      const hash = wanted();
       setView(VIEWS[hash] ? hash : 'check');
       window.scrollTo(0, 0);
-      if (isAddress(hash, { strict: false }) && hash.toLowerCase() !== current.current?.toLowerCase()) {
-        setText(hash);
+      const asked = readInput(hash);
+      if ((asked?.key || asked?.owner || asked?.address) && hash.toLowerCase() !== place.current?.toLowerCase()) {
+        setText(asked.key ? readKey(asked.key).at : (asked.owner ?? asked.address));
         check(hash);
       }
     };
@@ -239,8 +274,8 @@ export default function App() {
     return () => window.removeEventListener('hashchange', go);
   }, [check]);
 
-  const { owner, chains, positions, error } = state;
-  const past = useRecord(view === 'history' || Boolean(owner));
+  const { owner, exit, chains, positions, error } = state;
+  const past = useRecord(view === 'history' || Boolean(owner || exit));
   const watching = Boolean(owner) && watch?.address === owner;
   const tab = (id, href, name) => (
     <a href={href} aria-current={view === id ? 'page' : undefined}>
@@ -250,14 +285,14 @@ export default function App() {
   return (
     <>
       <header className="top">
-        <a className="brand" href="./">
+        <a className="brand" href={HOME}>
           <Mark />
           Akhet
         </a>
         <nav aria-label="Pages">
-          {tab('check', owner ? `#${owner}` : '#', 'Check')}
+          {tab('check', `${HOME}#${(owner || exit) && place.current ? place.current : ''}`, 'Check')}
           {Object.entries(VIEWS).map(([id, name]) => (
-            <Fragment key={id}>{tab(id, `#${id}`, name)}</Fragment>
+            <Fragment key={id}>{tab(id, `${HOME}#${id}`, name)}</Fragment>
           ))}
         </nav>
       </header>
@@ -274,10 +309,10 @@ export default function App() {
               <div className="field">
                 <input
                   id="address"
-                  aria-label="Ethereum or Base address, or ENS name"
+                  aria-label="Ethereum or Base address, ENS name or vault link"
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                  placeholder="Address or ENS name"
+                  placeholder="Address, ENS name or vault link"
                   autoComplete="off"
                   autoCapitalize="none"
                   spellCheck="false"
@@ -292,7 +327,7 @@ export default function App() {
                   {error}
                 </p>
               )}
-              {watch && !owner && (
+              {watch && !owner && !exit && (
                 <p className="hint">
                   You’re watching {watch.asked && !watch.asked.startsWith('0x') ? watch.asked : short(watch.address)},
                   last checked{' '}
@@ -326,9 +361,10 @@ export default function App() {
                   . Next time you visit, it tells you what changed.
                 </p>
               )}
-              {!owner && !watch && (
+              {!owner && !exit && !watch && (
                 <p className="hint">
-                  See how much of your DeFi deposits you could withdraw right now. No wallet, nothing to sign.{' '}
+                  See how much of your DeFi deposits you could withdraw right now, or test a vault before you put money
+                  in it. No wallet, nothing to sign.{' '}
                   <button
                     type="button"
                     className="link"
@@ -358,6 +394,8 @@ export default function App() {
               news={news}
               onWatch={toggleWatch}
             />
+          ) : exit ? (
+            <Exit key={exit} id={exit} record={past.record} />
           ) : (
             <Board {...live} />
           )}

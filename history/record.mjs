@@ -2,13 +2,15 @@
 // to that long filling in days of the past that are missing, newest first, from nodes that keep old blocks.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CHAINS, createRpc, id, listed, markets, measure } from './measure.mjs';
+import { CHAINS, createRpc, id, listed, markets, measure, others } from './measure.mjs';
 import {
   VERSION,
   blockAt,
   eventsOf,
   feed,
   gap,
+  isLate,
+  isMarket,
   lastKnown,
   leaving,
   pack,
@@ -43,7 +45,15 @@ try {
   vaults = [];
 }
 const assets = await Promise.all(chains.map((c) => markets(c, rpcs[c.id], tips[c.id])));
-const wanted = targetsOf([...vaults, ...assets.flat()], history.items);
+const beside = await Promise.all(
+  chains.map((c) =>
+    others(c, rpcs[c.id], tips[c.id]).catch((e) => {
+      console.log(`${c.name}'s other markets didn't load (${e.message}), so the last ones are used.`);
+      return [];
+    }),
+  ),
+);
+const wanted = targetsOf([...vaults, ...assets.flat(), ...beside.flat()], history.items);
 const targets = Object.fromEntries(chains.map((c) => [c.id, wanted.filter((t) => t.chain === c.id)]));
 const slots = new Map(
   Object.values(history.items)
@@ -52,13 +62,13 @@ const slots = new Map(
 ); // where each token keeps its balances never changes
 
 /** Measures these chains, each at its own block. One that fails gives nothing, and the other still counts. */
-async function round(blocks, use = rpcs, small = []) {
+async function round(blocks, use = rpcs, small = [], which = targets) {
   const results = await Promise.all(
     chains
       .filter((c) => blocks[c.id])
       .map(async (c) => {
         try {
-          return await measure(c, use[c.id], targets[c.id], blocks[c.id], slots, small);
+          return await measure(c, use[c.id], which[c.id], blocks[c.id], slots, small);
         } catch (e) {
           console.log(`${c.name} at ${blocks[c.id]}: ${e.message}`);
           return new Map();
@@ -78,11 +88,16 @@ function put(found, time) {
   const at = history.times.indexOf(time);
   const isNow = at === history.times.length - 1;
   for (const c of chains)
-    for (const { kept, ...t } of targets[c.id]) {
-      const key = id(c, t.at);
+    for (const { kept, hub, assetId, ...t } of targets[c.id]) {
+      const key = id(c, t);
       const r = found.get(key);
       if (!r) continue;
-      const item = (history.items[key] ??= { ...t, log: '.'.repeat(history.times.length) });
+      // An exit that joins a record that already has a past gets its own past filled in by the next steps.
+      const item = (history.items[key] ??= {
+        ...t,
+        log: '.'.repeat(history.times.length),
+        ...(history.times.length > 1 ? { tried: time } : {}),
+      });
       Object.assign(item, { name: t.name, slot: slots.get(t.at) }, isNow ? { all: r.all, of: r.of } : {});
       if (isNow) delete item.left; // it's back
       item.log = item.log.slice(0, at) + pack(r) + item.log.slice(at + 1);
@@ -104,7 +119,7 @@ if (last >= 0 && changed.length) {
   const smaller = [];
   for (const c of chains) {
     const other = createRpc(secondLook(c.nodes), { timeout: 25000, loose: true });
-    const mine = targets[c.id].filter((t) => changed.some((e) => e.key === id(c, t.at)));
+    const mine = targets[c.id].filter((t) => changed.some((e) => e.key === id(c, t)));
     if (mine.length)
       for (const [k, v] of await measure(c, other, mine, await other.block(), slots, smaller).catch(() => new Map()))
         again.set(k, v);
@@ -165,8 +180,19 @@ if (Number(minutes)) {
   const failed = Object.fromEntries(chains.map((c) => [c.id, 0]));
   for (let back = 1; back <= PAST && Date.now() - start < Number(minutes) * 60000; back++) {
     const { time: then, missing } = gap(history, time - back * 86400, chains);
+    // Where the day is missing for a whole chain, all of it is measured. Where it isn't, only the exits that joined
+    // later are, with the largest market beside them: if even that one has no answer, it was the nodes.
+    const which = Object.fromEntries(
+      chains.map((c) => {
+        if (missing.includes(c)) return [c.id, targets[c.id]];
+        const late = targets[c.id].filter((t) => isLate(history.items[id(c, t)], then));
+        const size = (t) => (isMarket(t) ? (history.items[id(c, t)]?.all ?? 0) : 0);
+        const control = targets[c.id].reduce((a, b) => (size(b) > size(a) ? b : a), targets[c.id][0]);
+        return [c.id, late.length ? [...new Set([...late, control])].map((t) => ({ ...t, kept: true })) : []];
+      }),
+    );
     const blocks = {};
-    for (const c of missing.filter((m) => failed[m.id] < 2)) {
+    for (const c of chains.filter((m) => which[m.id].length && failed[m.id] < 2)) {
       try {
         blocks[c.id] = near[c.id] = await blockAt(then, near[c.id], old[c.id].time);
       } catch (e) {
@@ -176,9 +202,21 @@ if (Number(minutes)) {
     }
     if (!Object.keys(blocks).length) continue;
     const began = Date.now();
-    const past = await round(blocks, old);
-    for (const c of missing.filter((m) => blocks[m.id]))
-      failed[c.id] = [...past.keys()].some((key) => key.startsWith(`${c.slug}:`)) ? 0 : failed[c.id] + 1;
+    const past = await round(blocks, old, [], which);
+    for (const c of chains.filter((m) => blocks[m.id])) {
+      const answered = [...past.keys()].some((key) => key.startsWith(`${c.slug}:`));
+      failed[c.id] = answered ? 0 : failed[c.id] + 1;
+      if (!answered) continue;
+      for (const t of which[c.id]) {
+        const item = history.items[id(c, t)];
+        if (!isLate(item, then)) {
+          if (!missing.includes(c)) past.delete(id(c, t)); // the market beside them already has its answer
+          continue;
+        }
+        if (back === PAST) delete item.tried;
+        else item.tried = then;
+      }
+    }
     if (past.size) put(past, then);
     console.log(
       `${new Date(then * 1000).toISOString().slice(0, 10)}: ${past.size} measured in ${Math.round((Date.now() - began) / 1000)} s, at ${JSON.stringify(blocks)}`,
