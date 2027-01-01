@@ -56,7 +56,9 @@ export default function Exit({ id, record }) {
   }, [check]);
 
   const { exit, block, most } = state;
-  const name = exit ? (exit.kind === 'market' ? `${exit.unit.symbol} in ${exit.title}` : exit.title) : past?.name;
+  // Compound has one market for each asset, so its name already says which.
+  const inMarket = exit?.kind === 'market' && exit.style !== 'compound';
+  const name = exit ? (inMarket ? `${exit.unit.symbol} in ${exit.title}` : exit.title) : past?.name;
   const size = exit?.price === null ? `${asked.toLocaleString('en-GB')} ${exit.unit.symbol}` : dollars(asked);
   const worth = (value) => (exit.price === null ? amount(value, exit.unit) : dollars(usd(exit, value)));
   const answered = (attempt) => attempt && attempt.result.verdict !== 'unknown';
@@ -105,7 +107,7 @@ export default function Exit({ id, record }) {
           {name && (
             <>
               <strong>{name}</strong>
-              {exit?.maker && exit.maker !== exit.title && `, ${exit.maker}`}, {chain.name}.{' '}
+              {exit?.maker && !exit.title.startsWith(exit.maker) && `, ${exit.maker}`}, {chain.name}.{' '}
             </>
           )}
           <a href={`${chain.explorer}/address/${at}`} target="_blank" rel="noopener noreferrer" className="address">
