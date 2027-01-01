@@ -1,3 +1,4 @@
+@import '@fontsource-variable/archivo/wdth.css';
 /* One hue-free scale. Meaning is carried by fill: solid white can leave, hatching can't. */
 :root {
   --night: #000;
@@ -1059,6 +1060,89 @@ dd .quiet {
   font-stretch: 112%;
   color: var(--dim);
   line-height: 1;
+}
+/* An article: one narrow column, and a drawing of the exit over time. */
+.story {
+  max-width: none;
+}
+.page.story > * {
+  max-width: 46rem;
+  margin-inline: auto;
+}
+.story h1 {
+  max-width: 46rem;
+}
+.story > :is(h2, details) {
+  margin-top: 44px;
+}
+.story > :is(p, ul, table) {
+  margin-top: 16px;
+}
+.story summary {
+  cursor: pointer;
+}
+.story details table {
+  margin-top: 16px;
+}
+.over-time {
+  --tall: 120px; /* above the line, and again below it */
+  position: relative;
+  display: flex;
+  gap: 1px;
+  height: calc(var(--tall) * 2 + 1px);
+}
+.over-time::after {
+  content: '';
+  position: absolute;
+  inset: var(--tall) 0 auto;
+  height: 1px;
+  background: var(--light);
+}
+.over-time i {
+  position: relative;
+  flex: 1 1 0;
+}
+.over-time i::before,
+.over-time i::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+}
+.over-time i::before {
+  bottom: calc(50% + 0.5px);
+  height: calc(var(--up) / 2);
+  background: var(--light);
+}
+.over-time i::after {
+  top: calc(50% + 0.5px);
+  height: calc(var(--down) / 2);
+  background: #4a4a4a;
+}
+.over-time i:hover::before {
+  background: #bdbdbd;
+}
+.over-time i:hover::after {
+  background: #777;
+}
+.marks {
+  position: relative;
+  height: 1.9em;
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+.story > .marks {
+  margin-top: 8px;
+}
+.marks span {
+  position: absolute;
+  translate: -50%;
+  white-space: nowrap;
+}
+.marks span[style='left: 0%'] {
+  translate: 0;
+}
+.marks span[style='left: 100%'] {
+  translate: -100%;
 }
 footer {
   display: flex;
