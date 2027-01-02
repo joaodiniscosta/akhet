@@ -7,7 +7,7 @@ New:
 - A vault can be tested before depositing. Paste its address or its link, choose an amount, and see whether it could leave now, the most that could, and how the exit went over the last 90 days.
 - Compound V3, Aave V4 and Fluid's vaults, with the steps to leave each of them. Aave's tokenized V4 vaults are recognised too.
 - Somebody who's stuck reads how long that exit has been closed, and how long it took before.
-- Each exit in the public record has a page of its own, so a link says what it's about.
+- Each exit in the public record has a page of its own, so a link says what it's about, and a list links to all of them.
 - The record follows Compound V3, Aave V4, Fluid and the main savings vaults, and fills in their last 90 days.
 - An article about Fluid's USD vault in December 2026, with its own measurements.
 - Fixed: when a token burns all the gas instead of refusing, as USDT does when the cash is short, the largest amount that can leave is found instead of giving no answer.
@@ -35,7 +35,8 @@ Everything else:
 
 - Tenderly replaces 1RPC, which failed often and passed the address on to other companies.
 - A vault stays in the record until it holds under $100,000, and then the feeds say that it left. An exit that closed after a day without answers is reported, and an alert needs two nodes.
-- The job that writes the record no longer runs packages from npm.
+- The job that writes the record no longer runs packages from npm, and what it receives from the job that does is checked and kept away from git's settings.
+- The app opens with a third less code. The names of Ethereum's name service are read by a part that loads when somebody types one.
 
 ## 1.2.0, 27 December 2026
 

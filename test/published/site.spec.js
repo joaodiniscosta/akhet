@@ -34,6 +34,12 @@ test('a vault can be tested with an amount, from its own page', async ({ page })
   await expect(page.getByRole('heading', { name: /\$10,000 could(n’t)? leave now/ })).toBeVisible();
 });
 
+test('the list has a link to every page', async ({ page }) => {
+  const sitemap = await (await page.request.get('./sitemap.xml')).text();
+  await page.goto('./v/');
+  await expect(page.locator('main li a')).toHaveCount(sitemap.match(/\/v\/[^<]+/g).length);
+});
+
 test('the article opens', async ({ page }) => {
   await page.goto('./fluid/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('almost five days');

@@ -21,6 +21,17 @@ it.each(jobs)('$name can’t both run packages from npm and write to the reposit
 it.each(jobs)('$name uses only fixed versions of other people’s actions', ({ job }) => {
   for (const [, action] of job.matchAll(/uses: (\S+)/g)) expect(action).toMatch(/@[0-9a-f]{40}$/);
 });
+it.each(jobs.filter(({ job }) => /contents: write/.test(job)))(
+  '$name doesn’t unpack what another job made over the repository',
+  ({ job }) => {
+    const downloads = job.match(/download-artifact@.*\n.*/g);
+    expect(downloads).not.toBeNull();
+    for (const one of downloads) expect(one).toContain("path: '${{ runner.temp }}/");
+  },
+);
+it.each(jobs)('$name runs nothing while it installs packages', ({ job }) => {
+  for (const [line] of job.matchAll(/npm (ci|i|install)\b.*/g)) expect(line).toContain('--ignore-scripts');
+});
 
 it('nothing is published unless every test passed', () => {
   const [, below] = readFileSync(new URL('deploy.yml', folder), 'utf8').split(/^jobs:\n/m);

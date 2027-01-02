@@ -28,18 +28,17 @@ export async function marketBoard(chain: Chain, options?: Options): Promise<Boar
   const rpc = paired(createRpc(chain.nodes, options));
   const block = await rpc.block();
   const reserves = await reservesOf(rpc, [chain.main], block);
-  const answers = await inGroups(
-    rpc,
-    reserves.flatMap(({ asset, receipt }) => [
-      { to: asset, data: encode('symbol') },
-      { to: asset, data: encode('decimals') },
-      { to: receipt, data: encode('totalSupply') },
-      { to: asset, data: encode('balanceOf', [receipt]) },
-    ]),
-    block,
-  );
+  const calls = reserves.flatMap(({ asset, receipt }) => [
+    { to: asset, data: encode('symbol') },
+    { to: asset, data: encode('decimals') },
+    { to: receipt, data: encode('totalSupply') },
+    { to: asset, data: encode('balanceOf', [receipt]) },
+  ]);
   const assets = reserves.map((r) => r.asset);
-  const prices = await pricesOf(rpc, chain, assets, block, options);
+  const [answers, prices] = await Promise.all([
+    inGroups(rpc, calls, block),
+    pricesOf(rpc, chain, assets, block, options),
+  ]);
   const rows = reserves
     .flatMap(({ asset, receipt, paused }, i): BoardRow[] => {
       const symbol = decode('symbol', answers[i * 4]);

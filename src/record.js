@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isMarket, latest, unpack } from '../history/format.mjs';
+import { isMarket, latest, unpack, venue } from '../history/format.mjs';
 
 export const RECORD = 'https://raw.githubusercontent.com/joaodiniscosta/akhet/data/';
 export const SIZE = 2; // the $100,000 exit, third on the scale from 0 to 4
@@ -8,6 +8,8 @@ export const feedOf = (key) => `${RECORD}feeds/${key.replace(':', '-')}.xml`;
 export const keyOf = (chain, at, part) => `${chain.slug}:${at.toLowerCase()}${part === undefined ? '' : `-${part}`}`;
 /** The same exit, as a link names it. */
 export const linkOf = (key) => key.replace(':', '-');
+/** An asset's name says little without the market that it's in. */
+export const named = (e) => (isMarket(e) ? `${e.name} in ${venue(e)}` : e.name);
 
 /**
  * Each time that the $100,000 exit was closed, oldest first, in days. It opened at some moment before the first measurement

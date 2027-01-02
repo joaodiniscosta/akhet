@@ -60,7 +60,7 @@ A vault or market can be tested without holding it. For one simulated call, a st
 
 The answer is about the exit, as if you already held the deposit. It doesn't try the deposit itself, and a yes isn't advice.
 
-Everything in the public record has a page with its own link, such as [`/v/ethereum-0x273d…9012/`](https://joaodiniscosta.github.io/akhet/v/ethereum-0x273da948aca9261043fbdb2a857bc255ecc29012/). [`scripts/pages.mjs`](scripts/pages.mjs) writes them at each build.
+Everything in the public record has a page with its own link, such as [`/v/ethereum-0x273d…9012/`](https://joaodiniscosta.github.io/akhet/v/ethereum-0x273da948aca9261043fbdb2a857bc255ecc29012/). [`scripts/pages.mjs`](scripts/pages.mjs) writes them at each build, with [a list](https://joaodiniscosta.github.io/akhet/v/) that links to all of them.
 
 ## The public record
 
