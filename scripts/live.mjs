@@ -103,7 +103,9 @@ for (const chain of Object.values(CHAINS)) {
   };
   const found = await writtenDown(pretending, chain, NOBODY, block);
   must(
-    found.length === 2 && found.every((p) => p.value <= amount + 10n && p.value > amount - 10n && p.cash > 0n),
+    // Compound's stored index leaves out the interest since somebody last used it, so the balance can be a little higher.
+    found.length === 2 &&
+      found.every((p) => p.value <= amount + amount / 1000n && p.value > amount - 10n && p.cash > 0n),
     `${chain.name}: finds ${found.map((p) => `${p.value} ${p.symbol} in ${p.title}`).join(' and ')}`,
   );
   let answer;
