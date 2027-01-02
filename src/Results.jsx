@@ -354,7 +354,7 @@ export default function Results({ owner, asked, chains, positions, busy, record,
     <section className="panel" aria-labelledby="results-title" aria-busy={busy}>
       <div className="headline">
         <h2 id="results-title" aria-live="polite">
-          {title()}
+          <span key={title()}>{title()}</span>
         </h2>
         <p className={busy ? 'is-away' : ''}>
           <button type="button" className="quiet" disabled={busy} onClick={onAgain}>

@@ -100,7 +100,7 @@ export default function App() {
   const [state, setState] = useState(FRESH);
   const [busy, setBusy] = useState(false);
   const live = useBoard(!state.owner && !state.exit && !opens(wanted()) && !VIEWS[wanted()]);
-  useDawn(Boolean(live.board || live.failed || wanted()));
+  useDawn();
   const run = useRef(0);
   const place = useRef(''); // what's shown, as the address bar names it
   const current = useRef(null);
@@ -250,11 +250,30 @@ export default function App() {
       if (asked && hash.toLowerCase() !== place.current?.toLowerCase()) {
         setText(asked.key ? readKey(asked.key).at : (asked.owner ?? asked.address));
         check(hash);
+      } else if (!hash && place.current) {
+        run.current += 1;
+        place.current = '';
+        setText('');
+        setBusy(false);
+        setNews([]);
+        setState(FRESH);
       }
     };
+    // The page of a vault is two folders down, so its links would load the app again. They only change what's shown.
+    const stay = (e) => {
+      const link = e.target.closest('a');
+      if (link?.href.split('#')[0] !== HOME || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (link.href !== window.location.href) window.history.pushState(null, '', link.href);
+      go();
+    };
     go();
-    window.addEventListener('hashchange', go);
-    return () => window.removeEventListener('hashchange', go);
+    document.addEventListener('click', stay);
+    window.addEventListener('popstate', go);
+    return () => {
+      document.removeEventListener('click', stay);
+      window.removeEventListener('popstate', go);
+    };
   }, [check]);
 
   const { owner, exit, chains, positions, error } = state;

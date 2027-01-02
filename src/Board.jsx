@@ -25,8 +25,23 @@ export default function Board({ board, failed }) {
   if (!board) {
     return (
       <section className="panel" aria-labelledby="board-title">
-        <h2 id="board-title">{failed ? 'The live market reading didn’t load' : 'Reading Aave’s market'}</h2>
+        <h2 id="board-title">
+          {failed ? 'The live market reading didn’t load' : 'Reading how much could leave Aave now'}
+        </h2>
         {failed && <p className="under">The public nodes didn’t answer. You can still check an address.</p>}
+        {!failed && (
+          <Figures
+            key="figures"
+            items={[
+              ['Share', '–'],
+              ['Lent out', '–'],
+              ['Assets', '–'],
+              ['Market', 'Aave V3'],
+              ['Network', 'Ethereum'],
+              ['Block', '–'],
+            ]}
+          />
+        )}
         <div className="horizon is-empty">{!failed && <Sun />}</div>
       </section>
     );
@@ -35,15 +50,17 @@ export default function Board({ board, failed }) {
   const shown = sorted(more ? board.rows : board.rows.filter((r) => r.all >= SMALL));
   return (
     <section className="panel" aria-labelledby="board-title">
-      <h2 id="board-title">
+      <h2 id="board-title" key="read">
         {dollars(board.free)} of {dollars(board.all)} in Aave could leave now
       </h2>
       <Figures
+        key="figures"
         items={[
           ['Share', percent(board.free / board.all)],
           ['Lent out', dollars(board.all - board.free)],
           ['Assets', board.rows.length],
-          ['Market', 'Aave V3, Ethereum'],
+          ['Market', 'Aave V3'],
+          ['Network', 'Ethereum'],
           ['Block', board.block.toLocaleString('en-GB')],
         ]}
       />

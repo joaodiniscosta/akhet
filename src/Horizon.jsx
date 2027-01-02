@@ -1,3 +1,5 @@
+import Sun from './Sun.jsx';
+
 /**
  * One block per deposit, as wide as its value. It stands above the horizon by the share that can leave now,
  * and what can't leave hangs below. The part with a second way out is solid grey. The table under it holds the same numbers.
@@ -23,6 +25,7 @@ export default function Horizon({ blocks, label, active, onActive, onPick }) {
       : large;
   return (
     <div className="horizon" role="img" aria-label={label} onMouseLeave={() => onActive?.(null)}>
+      <Sun />
       {shown.map((b, i) => (
         <div
           key={b.id}

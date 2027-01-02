@@ -30,6 +30,9 @@ What changes in the page:
 - The steps to withdraw show the whole address that gets the money, for the second way out too.
 - Vaults in the public record and Euler's own list are checked even if the public token list leaves them out.
 - It says when deposits may need the same cash, and marks names that mix alphabets.
+- The page opens in half the time, without waiting for the network. What arrives comes up softly, the drawing rises from the horizon as the sun goes under, and nothing jumps.
+- Going down a page, each section opens with its line, its title comes out from behind it, and the drawings rise when they're reached.
+- The links on a vault's own page no longer load the app again.
 
 Everything else:
 
