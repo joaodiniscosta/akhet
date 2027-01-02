@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { getAddress } from 'viem';
 import { About, Method } from './Pages.jsx';
 import History from './History.jsx';
-import { useRecord, vaultsIn } from './record.js';
+import { named, useRecord, vaultsIn } from './record.js';
 import { askToNotify, canNotify, changes, loadWatch, notify, saveWatch, snapshot } from './watch.js';
 import { short } from './format.js';
 import { readInput } from './ask.js';
@@ -259,6 +259,7 @@ export default function App() {
 
   const { owner, exit, chains, positions, error } = state;
   const past = useRecord(view === 'history' || Boolean(owner || exit));
+  const followed = exit && past.record?.byKey.get(exit.replace('-', ':'));
   const watching = Boolean(owner) && watch?.address === owner;
   const tab = (id, href, name) => (
     <a href={href} aria-current={view === id ? 'page' : undefined}>
@@ -282,7 +283,11 @@ export default function App() {
       <main>
         <div hidden={view !== 'check'}>
           <section className="ask">
-            <h1 className="unseen">How much of your DeFi deposits could you withdraw right now?</h1>
+            <h1 className="unseen">
+              {exit
+                ? `Could you leave ${followed ? named(followed) : 'this vault'} today?`
+                : 'How much of your DeFi deposits could you withdraw right now?'}
+            </h1>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -390,7 +395,7 @@ export default function App() {
       <footer>
         <p>
           Built by <a href="https://joaodiniscosta.github.io/portfolio/">João Dinis Costa</a>.{' '}
-          <a href="https://github.com/joaodiniscosta/akhet">Source code</a>
+          <a href="https://github.com/joaodiniscosta/akhet">Source code</a>. <a href={`${HOME}v/`}>All vaults</a>
         </p>
         <p>Not financial advice.</p>
       </footer>

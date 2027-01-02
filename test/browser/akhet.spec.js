@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import { encodeAbiParameters } from 'viem';
 import { OWNER } from '../fake.js';
 import { answer } from '../server.mjs';
-import { pageOf } from '../../scripts/pages.mjs';
+import { listOf, pageOf } from '../../scripts/pages.mjs';
 import { read } from '../../src/record.js';
 
 const check = async (page, address = OWNER) => {
@@ -159,11 +159,34 @@ test('the page of a vault says what it’s about before the app runs, and then t
   const html = pageOf(app, byKey.get(`ethereum:${PRIME}`), times.at(-1));
   expect(html).toContain('<h1>Could you leave Steakhouse Prime USDC today?</h1>');
   await page.route(`**/v/ethereum-${PRIME}/`, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  const refused = [];
+  page.on('console', (m) => m.type() === 'error' && refused.push(m.text()));
   await page.goto(`./v/ethereum-${PRIME}/`);
   await expect(heading(page, '$10,000 could leave now')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Could you leave Steakhouse Prime USDC today?');
+  expect(refused).toEqual([]); // what it says to search engines isn't a script, so the policy lets it be
   await page.getByRole('link', { name: 'History' }).click();
   await expect(page).toHaveURL(/localhost:\d+\/#history$/);
   await expect(heading(page, /exits could pay out/)).toBeVisible();
+});
+
+test('every page is one link away, and a name from a contract stays a name', async ({ page, request }) => {
+  const { exits, times } = read(JSON.parse(await answer('history.json')));
+  const bad = { ...exits[0], key: `1:0x${'f'.repeat(40)}`, name: '</script><img src=x onerror=alert(1)>"&' };
+  const app = await (await request.get('./')).text();
+  const html = pageOf(app, bad, times.at(-1));
+  expect(html).not.toContain('<img');
+  const trail = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)[1]);
+  expect(trail.itemListElement[2].name).toContain(bad.name);
+  const list = listOf(await (await request.get('./fluid/')).text(), [bad, ...exits]);
+  expect(list).not.toContain('<img');
+  await page.route('**/v/', (route) => route.fulfill({ contentType: 'text/html', body: list }));
+  await page.goto('./');
+  await page.getByRole('link', { name: 'All vaults' }).click();
+  await expect(page.locator('main li a')).toHaveCount(exits.length + 1);
+  await expect(page.locator(`main a[href="ethereum-${PRIME}/"]`)).toHaveText('Steakhouse Prime USDC');
+  await page.getByRole('link', { name: 'Akhet', exact: true }).click();
+  await expect(heading(page, /in Aave could leave now/)).toBeVisible();
 });
 
 test('the article’s figures are the ones that were measured', async ({ page }) => {
@@ -189,8 +212,13 @@ test('what isn’t an address gets an explanation', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('That isn’t an address');
 });
 
-test('nothing is wider than the screen, and all of it is accessible', async ({ page }) => {
-  test.slow(); // eight pages, one after another
+test('nothing is wider than the screen, and all of it is accessible', async ({ page, request }) => {
+  test.slow(); // nine pages, one after another
+  const list = listOf(
+    await (await request.get('./fluid/')).text(),
+    read(JSON.parse(await answer('history.json'))).exits,
+  );
+  await page.route('**/v/', (route) => route.fulfill({ contentType: 'text/html', body: list }));
   for (const [name, hash, ready] of [
     ['the front page', '', /in Aave could leave now/],
     ['a result', OWNER, /of \$313,320 could leave now/],
@@ -200,6 +228,7 @@ test('nothing is wider than the screen, and all of it is accessible', async ({ p
     ['About', 'about', /./],
     ['Method', 'method', /./],
     ['the article', 'fluid/', /almost five days/],
+    ['the list', 'v/', /Every vault and market/],
   ]) {
     await page.goto('about:blank');
     await page.goto(hash.endsWith('/') ? `./${hash}` : `./#${hash}`);
