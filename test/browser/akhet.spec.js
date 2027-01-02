@@ -35,6 +35,15 @@ test('the front page says how much could leave Aave', async ({ page }) => {
   await expect(heading(page, '$12.4B of $29.3B in Aave could leave now')).toBeVisible();
 });
 
+test('Aave’s market is read when it’s shown, also if another page came first', async ({ page }) => {
+  for (const place of ['./#history', './#not-a-page']) {
+    await page.goto(place);
+    await page.getByRole('link', { name: 'Check', exact: true }).click();
+    await expect(heading(page, /in Aave could leave now/)).toBeVisible();
+    await page.goto('about:blank'); // the next one would only change what's after the #
+  }
+});
+
 test('an address is checked, and each deposit says why it can’t leave', async ({ page }) => {
   await page.goto('./');
   await check(page);

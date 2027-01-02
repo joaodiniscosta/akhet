@@ -1,11 +1,10 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { createPublicClient, defineChain, getAddress, http } from 'viem';
+import { getAddress } from 'viem';
 import { About, Method } from './Pages.jsx';
 import History from './History.jsx';
 import { useRecord, vaultsIn } from './record.js';
 import { askToNotify, canNotify, changes, loadWatch, notify, saveWatch, snapshot } from './watch.js';
 import { short } from './format.js';
-import { agreed } from './resolve.js';
 import { readInput } from './ask.js';
 import { HOME, keepIn, wanted } from './links.js';
 import { useDawn } from './dawn.js';
@@ -15,33 +14,11 @@ import Results from './Results.jsx';
 import { CHAINS, checkChain, exitKey, findExits, marketBoard, readKey, receiptOf } from './engine/index.ts';
 
 const EXAMPLE = '0x464C71f6c2F760DdA6093dCB91C24c39e5d6e18c'; // Aave's own treasury: a public institution, not a person
-const ENS = defineChain({
-  id: 1,
-  name: 'Ethereum',
-  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: [] } },
-  contracts: {
-    ensUniversalResolver: { address: '0xeeeeeeee14d718c2b47d9923deab1335e144eeee', blockCreated: 23085558 },
-  },
-});
-
-async function resolve(input) {
-  const { normalize } = await import('viem/ens');
-  const found = await agreed(normalize(input), CHAINS[1].nodes, (node, name) =>
-    createPublicClient({ chain: ENS, transport: http(node.url) })
-      .getEnsAddress({ name })
-      .catch((e) => {
-        if (e.walk?.((x) => x.name === 'ContractFunctionRevertedError')) return null;
-        throw e;
-      }),
-  );
-  if (!found) throw new Error(`${input} doesn’t point to an address.`);
-  return found;
-}
-
-function useBoard() {
+/** Aave's market, read the first time that it's shown. */
+function useBoard(shown) {
   const [state, setState] = useState({});
   useEffect(() => {
+    if (!shown || state.board) return undefined;
     let on = true;
     marketBoard(CHAINS[1]).then(
       (board) => on && setState({ board }),
@@ -50,7 +27,7 @@ function useBoard() {
     return () => {
       on = false;
     };
-  }, []);
+  }, [shown, state.board]);
   return state;
 }
 
@@ -63,6 +40,12 @@ const Mark = () => (
 
 const VIEWS = { history: 'History', about: 'About', method: 'Method' };
 const EVERY = 10 * 60 * 1000; // how often a watched address is checked again while the page is open
+
+/** The check that an address bar asks for, or null if it names a page or nothing. */
+const opens = (hash) => {
+  const asked = readInput(hash);
+  return asked?.key || asked?.owner || asked?.address ? asked : null;
+};
 
 /**
  * What the text is about: an address to check, and a promise of the vault or market that may be there instead.
@@ -81,7 +64,7 @@ async function understand(text) {
     if (!receipt) throw new Error(`Aave’s main market on ${asked.chain.name} doesn’t have that asset.`);
     return { key: exitKey({ chain: asked.chain.id, at: receipt }) };
   }
-  const owner = getAddress((asked.address ?? (await resolve(asked.name))).toLowerCase());
+  const owner = getAddress((asked.address ?? (await (await import('./ens.js')).resolve(asked.name))).toLowerCase());
   const exit = findExits(owner).then(
     (keys) => keys.find((key) => readKey(key).chain === asked.near) ?? keys[0],
     () => null,
@@ -116,7 +99,7 @@ export default function App() {
   const [text, setText] = useState('');
   const [state, setState] = useState(FRESH);
   const [busy, setBusy] = useState(false);
-  const live = useBoard();
+  const live = useBoard(!state.owner && !state.exit && !opens(wanted()) && !VIEWS[wanted()]);
   useDawn(Boolean(live.board || live.failed || wanted()));
   const run = useRef(0);
   const place = useRef(''); // what's shown, as the address bar names it
@@ -263,8 +246,8 @@ export default function App() {
       const hash = wanted();
       setView(VIEWS[hash] ? hash : 'check');
       window.scrollTo(0, 0);
-      const asked = readInput(hash);
-      if ((asked?.key || asked?.owner || asked?.address) && hash.toLowerCase() !== place.current?.toLowerCase()) {
+      const asked = opens(hash);
+      if (asked && hash.toLowerCase() !== place.current?.toLowerCase()) {
         setText(asked.key ? readKey(asked.key).at : (asked.owner ?? asked.address));
         check(hash);
       }
