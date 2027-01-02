@@ -12,6 +12,28 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(({ page }) => expect(page.errors).toEqual([]));
 
+// GitHub keeps more than one copy of the site. On 2 January 2027 one of them was saved with empty files, and a third of
+// the answers were blank. If it happens again, run the deploy job again: that saves new copies.
+test('every file arrives whole', async ({ request }) => {
+  const get = (file, encoding) => request.get(`./${file}`, { headers: { 'accept-encoding': encoding } });
+  const pages = ['', 'fluid/', 'v/'];
+  const files = new Set([...pages, 'akhet.svg', 'share.jpg', 'sitemap.xml']);
+  for (const from of pages)
+    for (const [asset] of (await (await get(from, 'gzip')).text()).matchAll(/assets\/[\w.-]+/g)) files.add(asset);
+  for (const style of [...files].filter((file) => file.endsWith('.css')))
+    for (const [, font] of (await (await get(style, 'gzip')).text()).matchAll(/url\(\.\/([\w.-]+)\)/g))
+      files.add(`assets/${font}`);
+  expect(files.size).toBeGreaterThan(10);
+  // Each encoding is stored apart, so asking for both finds more of the copies.
+  const empty = [];
+  for (const file of files)
+    for (const encoding of ['gzip', 'identity']) {
+      const answer = await get(file, encoding);
+      if (!answer.ok() || !(await answer.body()).length) empty.push(`${file}, ${encoding}`);
+    }
+  expect(empty).toEqual([]);
+});
+
 test('the front page reads Aave’s market', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: /\$[\d.]+B of \$[\d.]+B in Aave could leave now/ })).toBeVisible();
