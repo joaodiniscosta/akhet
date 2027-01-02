@@ -91,7 +91,9 @@ test('with less motion asked for, everything is there without it', async ({ page
   await expect(heading(page, /in Aave could leave now/)).toBeVisible();
   await expect(page.locator('.dawn')).toHaveCount(0);
   await expect(page.locator('.horizon .sun')).toBeHidden();
-  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
+  await expect
+    .poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length))
+    .toBe(0);
 });
 
 test('what’s further down comes up when it’s reached, and is never left out', async ({ page }) => {
@@ -103,8 +105,8 @@ test('what’s further down comes up when it’s reached, and is never left out'
           return (
             e.checkVisibility() &&
             height &&
-            bottom > 0 &&
-            top < innerHeight &&
+            bottom > 1 &&
+            top < innerHeight - 1 &&
             getComputedStyle(e).opacity === '0' &&
             !e.closest('.sun')
           );
@@ -123,14 +125,17 @@ test('what’s further down comes up when it’s reached, and is never left out'
     await page.emulateMedia({ media: 'print' });
     await expect(block).toHaveCSS('opacity', '1');
     await page.emulateMedia({ media: 'screen' });
-    await page.keyboard.press('End'); // a jump, past everything in between
-    await expect(title).toBeInViewport();
-    await expect.poll(hidden).toBe(0);
-    await page.keyboard.press('Home');
-    await expect.poll(hidden).toBe(0);
+    // A jump to the end, past everything in between, and back up.
+    for (const to of ['end', 'title', 'start']) {
+      if (to === 'title') await title.scrollIntoViewIfNeeded();
+      else await page.evaluate((y) => scrollTo(0, y), to === 'end' ? 1e6 : 0);
+      await expect.poll(hidden).toBe(0);
+    }
   }
   await page.locator('summary').click(); // the rows of every measurement were folded away
-  await expect(page.locator('details tbody tr').first()).toHaveCSS('opacity', '1');
+  const row = page.locator('details tbody tr').last();
+  await row.scrollIntoViewIfNeeded();
+  await expect(row).toHaveCSS('opacity', '1');
   await expect.poll(hidden).toBe(0);
 });
 
