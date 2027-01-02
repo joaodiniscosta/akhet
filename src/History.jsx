@@ -61,7 +61,7 @@ export default function History({ record, failed }) {
   };
   return (
     <section className="panel" aria-labelledby="history-title">
-      <h1 id="history-title">
+      <h1 id="history-title" key="read">
         {works.length} of {live.length} exits could pay out $100,000 now
       </h1>
       <p className="lead">
@@ -124,9 +124,9 @@ export default function History({ record, failed }) {
             <colgroup>
               <col style={{ width: '24%' }} />
               <col style={{ width: '9%' }} />
-              <col style={{ width: '17%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '30%' }} />
+              <col style={{ width: '16%' }} />
+              <col style={{ width: '13%' }} />
+              <col style={{ width: '28%' }} />
               <col style={{ width: '10%' }} />
             </colgroup>
             <thead>

@@ -44,6 +44,56 @@ test('Aave’s market is read when it’s shown, also if another page came first
   }
 });
 
+test('the page opens without waiting for the network, and the sun goes under when it answers', async ({ page }) => {
+  let answers;
+  const held = new Promise((go) => (answers = go));
+  await page.route(
+    (url) => url.hostname !== 'localhost',
+    async (route) => {
+      await held;
+      await route.fallback();
+    },
+  );
+  await page.goto('./');
+  await expect(page.locator('.dawn')).toHaveCount(0, { timeout: 3000 });
+  await expect(heading(page, 'Reading how much could leave Aave now')).toBeVisible();
+  const horizon = page.locator('.horizon');
+  const { y } = await horizon.boundingBox();
+  await expect(horizon.locator('.sun')).toHaveCSS('opacity', '1');
+  answers();
+  await expect(heading(page, /in Aave could leave now/)).toBeVisible();
+  await expect(horizon.locator('.sun')).toHaveCSS('opacity', '0');
+  expect(Math.abs((await horizon.boundingBox()).y - y)).toBeLessThan(1); // and the horizon stays where it was
+});
+
+test('the links on the page of a vault don’t load the app again', async ({ page, request }) => {
+  const { exits, times } = read(JSON.parse(await answer('history.json')));
+  const html = pageOf(await (await request.get('./')).text(), exits[0], times.at(-1));
+  await page.route(`**/v/ethereum-${PRIME}/`, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.goto(`./v/ethereum-${PRIME}/`);
+  const vault = heading(page, '$10,000 could leave now');
+  await expect(vault).toBeVisible();
+  await page.evaluate(() => (window.same = true));
+  await page.getByRole('link', { name: 'History', exact: true }).click();
+  await expect(heading(page, /exits could pay out/)).toBeVisible();
+  expect(page.url()).toMatch(/localhost:4173\/#history$/);
+  await page.goBack();
+  await expect(vault).toBeVisible();
+  await page.getByRole('link', { name: 'Akhet', exact: true }).click();
+  await expect(heading(page, /in Aave could leave now/)).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveValue('');
+  expect(await page.evaluate(() => window.same)).toBe(true);
+});
+
+test('with less motion asked for, everything is there without it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await expect(heading(page, /in Aave could leave now/)).toBeVisible();
+  await expect(page.locator('.dawn')).toHaveCount(0);
+  await expect(page.locator('.horizon .sun')).toBeHidden();
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
+});
+
 test('an address is checked, and each deposit says why it can’t leave', async ({ page }) => {
   await page.goto('./');
   await check(page);

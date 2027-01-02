@@ -93,7 +93,7 @@ export default function Exit({ id, record }) {
     <section className="panel" aria-labelledby="exit-title" aria-busy={busy}>
       <div className="headline">
         <h2 id="exit-title" aria-live="polite">
-          {title()}
+          <span key={title()}>{title()}</span>
         </h2>
         <p>
           <button type="button" className="quiet" disabled={busy} onClick={() => check(asked)}>
@@ -162,7 +162,7 @@ export default function Exit({ id, record }) {
               ['Largest exit now', free === null ? '–' : worth(free)],
               ['Deposited', exit ? worth(all) : '–'],
               ['Share', free === null ? '–' : percent(share)],
-              ...(past ? [['$100k worked', openShare(past)]] : []),
+              ...(past || !record ? [['$100k worked', past ? openShare(past) : '–']] : []),
               ['Block', block ? block.toLocaleString('en-GB') : '–'],
             ]}
           />
@@ -181,7 +181,7 @@ export default function Exit({ id, record }) {
           <div className="below is-first">
             <div>
               <h2>With {size}</h2>
-              <p>{r ? because(p, r, true) : 'Simulating the withdrawal.'}</p>
+              <p key={Boolean(r)}>{r ? because(p, r, true) : 'Simulating the withdrawal.'}</p>
               {exit && state.amount && state.amount.assets > all && (
                 <p>
                   Only {worth(all)} is deposited here in all, so nobody could have {size}.
@@ -212,7 +212,7 @@ export default function Exit({ id, record }) {
                   </p>
                 </>
               ) : (
-                <p>
+                <p key={Boolean(record)}>
                   {record
                     ? 'This one isn’t in the public record, so there’s no past to show. The record follows listed vaults and markets that hold over $1 million.'
                     : 'Opening the public record.'}

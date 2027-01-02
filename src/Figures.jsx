@@ -6,7 +6,8 @@ export default function Figures({ items, second = false }) {
         {items.map(([name, value]) => (
           <div key={name}>
             <dt>{name}</dt>
-            <dd>{value}</dd>
+            {/* a new key when the dash becomes a figure, so it fades in */}
+            <dd key={value === '–'}>{value}</dd>
           </div>
         ))}
       </dl>
