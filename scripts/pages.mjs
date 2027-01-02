@@ -58,7 +58,7 @@ export function pageOf(app, e, time) {
   }).replaceAll(/(src|href)="\.\//g, '$1="../../');
 }
 
-/** One page with a link to each of the others, made from the article's, which runs no script. */
+/** One page with a link to each of the others, made from the article's, which doesn't need the app. */
 export const listOf = (article, exits) =>
   remade(article, {
     url: `${SITE}v/`,

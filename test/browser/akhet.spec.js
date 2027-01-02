@@ -94,6 +94,46 @@ test('with less motion asked for, everything is there without it', async ({ page
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0);
 });
 
+test('what’s further down comes up when it’s reached, and is never left out', async ({ page }) => {
+  const hidden = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll('main *')].filter((e) => {
+          const { top, bottom, height } = e.getBoundingClientRect();
+          return (
+            e.checkVisibility() &&
+            height &&
+            bottom > 0 &&
+            top < innerHeight &&
+            getComputedStyle(e).opacity === '0' &&
+            !e.closest('.sun')
+          );
+        }).length,
+    );
+  for (const [place, last] of [
+    ['./#method', 'What it doesn’t check'],
+    ['./#history', 'Get told when one closes'],
+    ['./fluid/', 'How I measured it'],
+  ]) {
+    await page.goto('about:blank');
+    await page.goto(place);
+    const title = heading(page, last);
+    const block = title.locator('xpath=ancestor-or-self::*[@data-rise]').last();
+    await expect(block).toHaveCSS('opacity', '0');
+    await page.emulateMedia({ media: 'print' });
+    await expect(block).toHaveCSS('opacity', '1');
+    await page.emulateMedia({ media: 'screen' });
+    await page.keyboard.press('End'); // a jump, past everything in between
+    await expect(title).toBeInViewport();
+    await expect.poll(hidden).toBe(0);
+    await page.keyboard.press('Home');
+    await expect.poll(hidden).toBe(0);
+  }
+  await page.locator('summary').click(); // the rows of every measurement were folded away
+  await expect(page.locator('details tbody tr').first()).toHaveCSS('opacity', '1');
+  await expect.poll(hidden).toBe(0);
+});
+
 test('an address is checked, and each deposit says why it can’t leave', async ({ page }) => {
   await page.goto('./');
   await check(page);
@@ -264,6 +304,7 @@ test('what isn’t an address gets an explanation', async ({ page }) => {
 
 test('nothing is wider than the screen, and all of it is accessible', async ({ page, request }) => {
   test.slow(); // nine pages, one after another
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // what’s below the screen is there from the start, so it’s checked too
   const list = listOf(
     await (await request.get('./fluid/')).text(),
     read(JSON.parse(await answer('history.json'))).exits,

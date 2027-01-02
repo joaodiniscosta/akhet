@@ -464,11 +464,7 @@ html:not([data-dawn='']) .dawn::before,
   background: var(--light);
   transform-origin: left;
 }
-.top,
-.ask,
-.panel > :not(.horizon),
-.page > *,
-footer {
+[data-dawn] :is(.top, .ask, .panel > :not(.horizon), .page > *, footer) {
   transition: opacity 360ms 80ms ease-out;
 }
 [data-dawn=''] :is(.top, .ask, .panel > *, .page > *, footer) {
@@ -654,7 +650,7 @@ footer {
   gap: 28px clamp(32px, 6vw, 96px);
   margin: 44px 0 28px;
   padding-top: 28px;
-  border-top: 1px solid var(--line);
+  background: linear-gradient(var(--line), var(--line)) no-repeat top / 100% 1px;
 }
 .below h2 {
   font-size: 1.375rem;
@@ -726,7 +722,7 @@ footer {
   display: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   .free,
   .held,
   .second {
@@ -783,20 +779,58 @@ footer {
       visibility 260ms;
   }
   /* What arrives comes up like the sun did. The horizon stays still, and only what's on it moves. */
-  .panel > :not(.horizon),
-  .page > * {
-    animation: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  .panel > :not(.horizon, .below),
+  .page > :not(.split, .steps, h1, h2),
+  :is(.split, .below) > div:not(.horizon) > :not(h2),
+  .steps > li > :not(h2),
+  footer > * {
+    animation: rise 420ms calc(var(--turn, 0) * 70ms) cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
   }
   .headline h2 > span,
   .figures dd,
-  .below > div > *,
   .ask :is(.hint, .error),
   tbody > tr,
+  .story li,
   .is-settled .late {
-    animation: appear 320ms ease-out;
+    animation: appear 320ms calc(var(--turn, 0) * 50ms) ease-out backwards;
   }
-  .strip {
-    animation: part 520ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* A section opens with its line, and its title comes out of it. */
+  .split,
+  .below {
+    animation: line 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .page h1,
+  :is(.split, .steps, .below, .story) h2 {
+    animation: sunup 700ms calc(var(--turn, 0) * 70ms) cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .strip,
+  .over-time {
+    animation: part 800ms calc(var(--turn, 0) * 50ms) cubic-bezier(0.3, 0.6, 0.1, 1) backwards;
+  }
+  .over-time {
+    animation-duration: 1.3s;
+  }
+  /* arrive.js says what hasn't been reached yet. When it is, these end, and the animations above start. */
+  [data-rise='below'] {
+    opacity: 0;
+  }
+  [data-rise='below'],
+  [data-rise='below'] * {
+    animation: none !important;
+  }
+  [data-rise='below'] :is(.free, .held, .second) {
+    height: 0;
+  }
+  [data-rise='up'] {
+    --lift: 20px;
+    --wait: 400ms;
+  }
+  [data-rise='up']:is(.panel > *, .page > *, .split > *, .below > *, .steps > *, footer > *),
+  [data-rise='up']:is(.split > *, .below > *, .steps > *) > :not(h2) {
+    animation-duration: 800ms;
+  }
+  [data-rise='up']:is(.horizon)::after {
+    animation: draw 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
   a,
   button {
@@ -843,12 +877,31 @@ footer {
 @keyframes rise {
   from {
     opacity: 0;
-    translate: 0 8px;
+    translate: 0 var(--lift, 8px);
   }
 }
+/* The bottom edge stays where it is, so the letters come out from behind it. */
+@keyframes sunup {
+  from {
+    translate: 0 100%;
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0 0 -0.2em);
+  }
+}
+@keyframes line {
+  from {
+    background-size: 0 1px;
+  }
+}
+/* First the line, and then what stands above it and hangs below. */
 @keyframes part {
   from {
-    clip-path: inset(50% 0);
+    clip-path: inset(calc(50% - 0.5px) 50%);
+  }
+  45% {
+    clip-path: inset(calc(50% - 0.5px) 0);
   }
   to {
     clip-path: inset(0);
@@ -1081,7 +1134,7 @@ dd .quiet {
   grid-template-columns: 1fr 1fr;
   gap: 32px clamp(32px, 6vw, 96px);
   align-items: start;
-  border-top: 1px solid var(--line);
+  background: linear-gradient(var(--line), var(--line)) no-repeat top / 100% 1px;
   margin-top: clamp(32px, 4vw, 52px);
   padding-top: clamp(28px, 3vw, 40px);
 }
