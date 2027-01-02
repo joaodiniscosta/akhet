@@ -27,4 +27,11 @@ npm run test:browser
 - After changing `contracts/Probe.sol`, run `npm run probe`. The tests check that the bytecode matches the source.
 - New text in the app is short, in plain words, and says what happened rather than what somebody should do with their money.
 
+## Where a change goes
+
+To `dev`, in a pull request. `main` is what's published, and what measures the public record.
+
+- **A version** is one pull request from `dev` to `main`, with the changelog. Merge it with a merge commit, because a squash would make the two branches different.
+- **An urgent fix** is a pull request to `main`, and then another from `main` to `dev`.
+
 By sending a change you agree that it's published under the same licence as the rest, the [AGPL-3.0](LICENSE).
